@@ -1,0 +1,2355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ZL · Knowledge Map</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400;1,600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 100vw; height: 100vh; background: #0d0b09; font-family: 'Courier New', monospace; display: flex; flex-direction: column; overflow: hidden; color: white; }
+  #map-wrap { display: none; flex-direction: column; width: 100%; height: 100vh; overflow: hidden; }
+
+  /* ── Splash page ── */
+  #splash {
+    position: fixed; inset: 0; z-index: 999;
+    background: #0a0906;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  #splash.fade-out {
+    animation: splashFade 0.7s ease forwards;
+  }
+  @keyframes splashFade {
+    from { opacity: 1; }
+    to   { opacity: 0; pointer-events: none; }
+  }
+  #splash-canvas {
+    position: absolute; inset: 0;
+    pointer-events: none; z-index: 0;
+  }
+  .splash-logo-wrap {
+    position: relative; z-index: 2;
+    cursor: pointer;
+    display: flex; flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+  .splash-logo-wrap svg {
+    filter: drop-shadow(0 0 12px rgba(201,168,76,0.18));
+  }
+  @keyframes splashLogoIn {
+    from { opacity: 0; transform: translateY(22px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes splashPhraseIn {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes splashEnterIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+
+  /* ── Cinematic transition overlay ── */
+  #transition-overlay {
+    position: fixed; inset: 0; z-index: 1000;
+    background: #0a0906;
+    pointer-events: none;
+    opacity: 0;
+  }
+  /* ── Vignette / FOV canvas ── */
+  #vignette-canvas {
+    position: fixed; inset: 0; z-index: 998;
+    pointer-events: none;
+    opacity: 0;
+  }
+  .splash-phrase.dissolving {
+    transition: opacity 0.65s ease, transform 0.65s ease;
+    opacity: 0 !important;
+    transform: translateY(-8px);
+  }
+  .splash-logo-svg-wrap {
+    animation: splashLogoIn 1.6s ease both;
+  }
+  .splash-phrase {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.45rem;
+    font-style: italic;
+    font-weight: 600;
+    color: rgba(200,184,154,0.82);
+    letter-spacing: 0.22em;
+    margin-top: 2rem;
+    text-align: center;
+    animation: splashPhraseIn 1.6s 0.5s ease both;
+    opacity: 0;
+    user-select: none;
+    pointer-events: none;
+  }
+
+
+  #header { padding: 10px 16px; border-bottom: 1px solid rgba(201,168,76,0.2); background: #0d0b09; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; flex-wrap: wrap; gap: 8px; z-index: 10; position: relative; }
+  #title { color: #C9A84C; font-size: 20px; font-weight: 700; letter-spacing: 0.2em; }
+  #subtitle { color: rgba(201,168,76,0.38); font-size: 11px; letter-spacing: 0.2em; margin-top: 1px; }
+  #filters { display: flex; gap: 5px; flex-wrap: wrap; }
+  .filter-btn { padding: 4px 10px; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; background: transparent; border: 1px solid rgba(201,168,76,0.2); color: rgba(201,168,76,0.4); border-radius: 2px; cursor: pointer; font-family: 'Courier New', monospace; transition: all 0.2s; }
+  .filter-btn.active { background: rgba(201,168,76,0.15); border-color: #C9A84C; color: #C9A84C; }
+  #edit-mode-toggle.on { background: rgba(196,80,106,0.18); border-color: #C4506A; color: #F0A8B8; }
+  #edit-save-btn { background: rgba(74,140,92,0.15); border-color: #4A8C5C; color: #A8D4B8; }
+  .card-title[contenteditable="true"], .card-desc[contenteditable="true"] {
+    outline: 1px dashed rgba(201,168,76,0.5);
+    outline-offset: 4px;
+    border-radius: 3px;
+    cursor: text;
+    background: rgba(201,168,76,0.04);
+  }
+  .card-title[contenteditable="true"]:focus, .card-desc[contenteditable="true"]:focus {
+    outline: 1px solid #C9A84C;
+    background: rgba(201,168,76,0.08);
+  }
+  .edit-saved-flash { animation: editSavedFlash 0.6s ease; }
+  @keyframes editSavedFlash { 0%{ background: rgba(74,140,92,0.25); } 100%{ background: transparent; } }
+#main { flex: 1; display: flex; overflow: hidden; min-height: 0; }
+  #svg-wrap { flex: 1; overflow: hidden; position: relative; }
+  #map-svg { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; }
+  #map-svg.panning { cursor: grabbing; }
+  #panel { width: 300px; background: #0f0d0b; border-left: 1px solid rgba(201,168,76,0.2); display: flex; flex-direction: column; overflow-y: auto; flex-shrink: 0; }
+  #panel.hidden { display: none; }
+  #node-panel { padding: 18px; }
+  .panel-label { font-size: 17px; font-weight: 700; letter-spacing: 0.08em; line-height: 1.3; }
+  .panel-type { font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; margin-top: 3px; opacity: 0.8; }
+  .close-btn { background: none; border: none; color: rgba(201,168,76,0.5); cursor: pointer; font-size: 20px; line-height: 1; padding: 0 0 0 10px; flex-shrink: 0; font-family: 'Courier New', monospace; }
+  .panel-desc { color: rgba(255,255,255,0.72); font-size: 13px; line-height: 1.78; margin-bottom: 14px; }
+  .tags-wrap { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 16px; }
+  .tag { padding: 3px 8px; font-size: 10px; letter-spacing: 0.1em; border: 1px solid rgba(201,168,76,0.2); color: rgba(201,168,76,0.55); border-radius: 2px; }
+  .conn-title { color: rgba(201,168,76,0.4); font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 8px; }
+  .conn-item { padding: 7px 10px; margin-bottom: 4px; background: rgba(255,255,255,0.03); border-radius: 3px; cursor: pointer; display: flex; align-items: center; gap: 9px; }
+  .conn-item:hover { background: rgba(255,255,255,0.07); }
+  .conn-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .conn-name { font-size: 12px; font-weight: 600; }
+  .conn-type { color: rgba(255,255,255,0.3); font-size: 10px; margin-top: 1px; }
+  #ai-panel { padding: 18px; flex: 1; display: flex; flex-direction: column; }
+  .ai-title { color: #C9A84C; font-size: 13px; letter-spacing: 0.15em; text-transform: uppercase; }
+  .ai-hint { color: rgba(255,255,255,0.38); font-size: 12px; line-height: 1.6; margin-bottom: 12px; margin-top: 8px; }
+  #ai-input { height: 90px; background: rgba(255,255,255,0.04); border: 1px solid rgba(201,168,76,0.3); border-radius: 3px; color: rgba(255,255,255,0.8); font-size: 12px; padding: 9px; resize: none; font-family: 'Courier New', monospace; line-height: 1.6; outline: none; margin-bottom: 8px; width: 100%; }
+  #ai-submit { padding: 7px; background: rgba(201,168,76,0.12); border: 1px solid rgba(201,168,76,0.4); color: #C9A84C; font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; cursor: pointer; border-radius: 3px; font-family: 'Courier New', monospace; margin-bottom: 14px; width: 100%; }
+  #ai-submit:disabled { cursor: wait; opacity: 0.6; }
+  #ai-answer { color: rgba(255,255,255,0.75); font-size: 13px; line-height: 1.82; white-space: pre-wrap; overflow-y: auto; border-top: 1px solid rgba(201,168,76,0.15); padding-top: 12px; display: none; }
+  #footer { padding: 5px 16px; border-top: 1px solid rgba(201,168,76,0.08); display: flex; gap: 16px; flex-shrink: 0; }
+  .hint { color: rgba(201,168,76,0.22); font-size: 10px; letter-spacing: 0.06em; }
+  .map-phrase {
+    position: fixed;
+    bottom: 42px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 12px;
+    letter-spacing: 0.18em;
+    color: rgba(201,168,76,0.28);
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 10;
+    opacity: 0;
+    transition: opacity 1.8s ease;
+  }
+  .map-phrase.visible { opacity: 1; }
+
+  /* ── Fullscreen Node Card — iOS spring style ── */
+  #node-card-overlay {
+    position: fixed; inset: 0; z-index: 200;
+    pointer-events: none;
+    background: rgba(0,0,0,0);
+    transition: background 0.38s ease;
+  }
+  #node-card-overlay.active { pointer-events: all; background: rgba(0,0,0,0.75); }
+  #node-card {
+    position: fixed;
+    font-family: 'Jost', sans-serif;
+    overflow: hidden;
+    border-radius: 24px;
+    opacity: 0;
+    will-change: left, top, width, height, border-radius, opacity;
+    box-shadow: 0 32px 80px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.06);
+    pointer-events: none;
+  }
+  #node-card.is-open { pointer-events: all; overflow-y: auto; }
+  #node-card-inner { padding: 48px 52px 56px; min-height: 100%; }
+  .card-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; }
+  .card-title { font-family:'Cormorant Garamond',serif; font-size:30px; font-weight:600; letter-spacing:0.04em; line-height:1.2; }
+  .card-type { font-size:10px; letter-spacing:0.22em; text-transform:uppercase; margin-top:6px; opacity:0.7; }
+  .card-close {
+    background:rgba(255,255,255,0.08); border:none; width:32px; height:32px; border-radius:50%;
+    font-size:18px; cursor:pointer; opacity:0.7; line-height:1;
+    display:flex; align-items:center; justify-content:center;
+    transition:opacity 0.2s,background 0.2s; flex-shrink:0; margin-left:16px; margin-top:2px;
+  }
+  .card-close:hover { opacity:1; background:rgba(255,255,255,0.15); }
+  .card-divider { height:1px; margin:18px 0 28px; opacity:0.20; }
+  .card-desc { font-size:15px; line-height:1.9; color:rgba(255,255,255,0.78); margin-bottom:32px; letter-spacing:0.01em; }
+  .card-tags { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:36px; }
+  .card-tag { font-size:10px; letter-spacing:0.15em; text-transform:uppercase; padding:5px 12px; border-radius:20px; opacity:0.75; }
+  .card-conn-title { font-size:10px; letter-spacing:0.20em; text-transform:uppercase; opacity:0.40; margin-bottom:14px; }
+  .card-conn-list { display:flex; flex-direction:column; gap:9px; }
+  .card-conn-item {
+    display:flex; align-items:center; gap:12px; padding:12px 16px; border-radius:10px;
+    cursor:pointer; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.07);
+    transition:background 0.18s;
+  }
+  .card-conn-item:hover { background:rgba(255,255,255,0.09); }
+  .card-conn-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+  .card-conn-name { font-size:13.5px; font-weight:500; }
+  .card-conn-type { font-size:10px; letter-spacing:0.12em; text-transform:uppercase; opacity:0.50; margin-top:2px; }
+  #map-peek {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw; height: 100vh;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0;
+    transition: none;
+    overflow: hidden;
+  }
+  #map-peek-inner {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    clip-path: circle(0px at 50% 50%);
+    transition: none;
+  }
+  #map-peek svg {
+    width: 100%; height: 100%;
+  }
+</style>
+</head>
+<body>
+
+<!-- ── SPLASH PAGE ── -->
+<div id="map-peek"><div id="map-peek-inner"></div></div>
+<div id="splash">
+  <canvas id="splash-canvas"></canvas>
+
+  <div class="splash-logo-wrap" id="splashLogo" title="Enter the map">
+    <div class="splash-logo-svg-wrap">
+      <svg width="580" height="220" viewBox="0 0 580 220" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="goldGradS" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%"   style="stop-color:#eacc82"/>
+            <stop offset="50%"  style="stop-color:#d4a853"/>
+            <stop offset="100%" style="stop-color:#a87c35"/>
+          </linearGradient>
+          <linearGradient id="nibGradS" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%"   style="stop-color:#eacc82"/>
+            <stop offset="100%" style="stop-color:#c49040"/>
+          </linearGradient>
+        </defs>
+        <g transform="translate(60, 0)">
+          <!-- Z -->
+          <text x="8" y="195"
+            font-family="Cormorant Garamond, serif"
+            font-size="195" font-weight="400"
+            fill="url(#goldGradS)">Z</text>
+          <!-- en -->
+          <text x="108" y="143"
+            font-family="Cormorant Garamond, serif"
+            font-size="56" font-weight="300" font-style="italic"
+            fill="url(#goldGradS)">en</text>
+          <!-- L -->
+          <text x="168" y="195"
+            font-family="Cormorant Garamond, serif"
+            font-size="195" font-weight="400"
+            fill="url(#goldGradS)">L</text>
+          <!-- ux -->
+          <text x="220" y="143"
+            font-family="Cormorant Garamond, serif"
+            font-size="56" font-weight="300" font-style="italic"
+            fill="url(#goldGradS)">ux</text>
+          <!-- wave -->
+          <path
+            d="M 16 155 C 0 155, -8 140, 16 126 C 38 112, 82 130, 118 125 C 150 120, 178 98, 198 104 C 220 110, 230 132, 262 148 C 290 160, 326 150, 356 140 C 370 135, 378 132, 386 134"
+            stroke="url(#goldGradS)" stroke-width="2"
+            fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          <!-- pen nib -->
+          <g transform="rotate(-25, 386, 134)">
+            <path d="M 386 134 L 410 120 L 416 130"
+              fill="none" stroke="url(#nibGradS)" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M 386 134 L 410 148 L 416 138"
+              fill="none" stroke="url(#nibGradS)" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M 416 130 C 422 127, 426 128, 428 134 C 426 140, 422 141, 416 138"
+              fill="none" stroke="url(#nibGradS)" stroke-width="1.8" stroke-linejoin="round"/>
+            <line x1="386" y1="134" x2="414" y2="134"
+              stroke="url(#nibGradS)" stroke-width="1" opacity="0.6"/>
+            <line x1="428" y1="126" x2="428" y2="142"
+              stroke="url(#nibGradS)" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+            <path d="M 430 127 L 450 124 L 450 144 L 430 141"
+              fill="none" stroke="url(#nibGradS)" stroke-width="1.6" stroke-linejoin="round"/>
+            <line x1="450" y1="124" x2="450" y2="144"
+              stroke="url(#nibGradS)" stroke-width="2.2" stroke-linecap="round"/>
+          </g>
+        </g>
+      </svg>
+    </div>
+    <div class="splash-phrase">"Experience Immersions, Honest And True"</div>
+  </div>
+
+</div>
+
+<!-- ── MAP (hidden until splash dismissed) ── -->
+<div id="transition-overlay"></div>
+<canvas id="vignette-canvas"></canvas>
+<div id="map-wrap">
+<div id="header">
+  <div><div id="title">ZL · KNOWLEDGE MAP</div><div id="subtitle">experience immersions, honest and true</div></div>
+  <div id="filters">
+    <button class="filter-btn active" data-filter="all">All</button>
+    <button class="filter-btn" data-filter="philosophy">Philo</button>
+    <button class="filter-btn" data-filter="cognition">Cogni</button>
+    <button class="filter-btn" data-filter="physical">Physi</button>
+    <button class="filter-btn" data-filter="creative">Creat</button>
+    <button class="filter-btn" data-filter="academic">Acade</button>
+    <button class="filter-btn" data-filter="career">Caree</button>
+    <button class="filter-btn" data-filter="growth">Growt</button>
+
+  </div>
+  <div id="edit-controls" style="display:flex;align-items:center;gap:8px;margin-left:8px;">
+    <button id="edit-mode-toggle" class="filter-btn" title="Toggle node text editing">Edit: Off</button>
+    <button id="edit-save-btn" class="filter-btn" style="display:none;">Download Edited Map</button>
+  </div>
+</div>
+<div id="main">
+  <div id="svg-wrap">
+
+    <!-- Color Legend (collapsible) -->
+    <div id="legend" style="position:absolute;bottom:12px;left:12px;z-index:5;">
+      <button id="legend-toggle" onclick="toggleLegend()" style="background:rgba(13,11,9,0.82);border:1px solid rgba(201,168,76,0.3);color:rgba(201,168,76,0.6);font-family:'Courier New',monospace;font-size:10px;letter-spacing:0.15em;text-transform:uppercase;padding:4px 10px;cursor:pointer;border-radius:2px;display:block;margin-bottom:6px;">Legend ▴</button>
+      <div id="legend-body" style="display:flex;flex-direction:column;gap:5px;background:rgba(13,11,9,0.78);padding:10px 12px;border:1px solid rgba(201,168,76,0.12);border-radius:2px;pointer-events:none;">
+        <div style="display:flex;align-items:center;gap:7px;"><div style="width:10px;height:10px;border-radius:50%;background:#C9A84C;flex-shrink:0;box-shadow:0 0 6px #C9A84C66;"></div><span style="font-family:'Courier New',monospace;font-size:10px;color:rgba(255,255,255,0.55);letter-spacing:0.06em;">Core Identity</span></div>
+        <div style="display:flex;align-items:center;gap:7px;"><div style="width:10px;height:10px;border-radius:50%;background:#7B6FA0;flex-shrink:0;box-shadow:0 0 6px #7B6FA066;"></div><span style="font-family:'Courier New',monospace;font-size:10px;color:rgba(255,255,255,0.55);letter-spacing:0.06em;">Faith &amp; Philosophy</span></div>
+        <div style="display:flex;align-items:center;gap:7px;"><div style="width:10px;height:10px;border-radius:50%;background:#4A9BC4;flex-shrink:0;box-shadow:0 0 6px #4A9BC466;"></div><span style="font-family:'Courier New',monospace;font-size:10px;color:rgba(255,255,255,0.55);letter-spacing:0.06em;">Mind &amp; Cognition</span></div>
+        <div style="display:flex;align-items:center;gap:7px;"><div style="width:10px;height:10px;border-radius:50%;background:#4A8C5C;flex-shrink:0;box-shadow:0 0 6px #4A8C5C66;"></div><span style="font-family:'Courier New',monospace;font-size:10px;color:rgba(255,255,255,0.55);letter-spacing:0.06em;">Body &amp; Physical</span></div>
+        <div style="display:flex;align-items:center;gap:7px;"><div style="width:10px;height:10px;border-radius:50%;background:#C4506A;flex-shrink:0;box-shadow:0 0 6px #C4506A66;"></div><span style="font-family:'Courier New',monospace;font-size:10px;color:rgba(255,255,255,0.55);letter-spacing:0.06em;">Creative Work</span></div>
+        <div style="display:flex;align-items:center;gap:7px;"><div style="width:10px;height:10px;border-radius:50%;background:#8C5AC4;flex-shrink:0;box-shadow:0 0 6px #8C5AC466;"></div><span style="font-family:'Courier New',monospace;font-size:10px;color:rgba(255,255,255,0.55);letter-spacing:0.06em;">Academic Research</span></div>
+        <div style="display:flex;align-items:center;gap:7px;"><div style="width:10px;height:10px;border-radius:50%;background:#C48C30;flex-shrink:0;box-shadow:0 0 6px #C48C3066;"></div><span style="font-family:'Courier New',monospace;font-size:10px;color:rgba(255,255,255,0.55);letter-spacing:0.06em;">Career &amp; Industry</span></div>
+        <div style="display:flex;align-items:center;gap:7px;"><div style="width:10px;height:10px;border-radius:50%;background:#3A8CC4;flex-shrink:0;box-shadow:0 0 6px #3A8CC466;"></div><span style="font-family:'Courier New',monospace;font-size:10px;color:rgba(255,255,255,0.55);letter-spacing:0.06em;">Growth Edge</span></div>
+      </div>
+    </div>
+    <svg id="map-svg">
+      <defs>
+        <filter id="glow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="glow2"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="glow3"><feGaussianBlur stdDeviation="14" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="softglow"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <radialGradient id="coreGrad" cx="40%" cy="35%" r="65%">
+          <stop offset="0%" stop-color="#3d2e10"/>
+          <stop offset="100%" stop-color="#1a1408"/>
+        </radialGradient>
+        <!-- Per-node clip paths are created dynamically in drawNodeAnimations -->
+      </defs>
+      <g id="particle-layer"></g>
+      <g id="grid-layer"></g>
+      <g id="edge-layer"></g>
+      <g id="iris-layer"></g>
+      <g id="node-layer"></g>
+      <g id="node-anim-layer"></g>
+    </svg>
+  </div>
+  <div id="panel" class="hidden">
+    <div id="node-panel" style="display:none"></div>
+<div class="ai-hint">Ask anything. Patterns, blind spots, connections, trajectory.</div>
+      <textarea id="ai-input" placeholder="What am I not seeing? What connects across all domains? Where is the gap between who I am and what I'm showing?"></textarea>
+      <button id="ai-submit">Reflect →</button>
+      <div id="ai-answer"></div>
+    </div>
+  </div>
+</div>
+<div id="footer">
+  <span class="hint">Click node to open details</span>
+  <span class="hint">Hold and drag node to move it</span>
+  <span class="hint">Scroll to zoom</span>
+  <span class="hint">Drag background to pan</span>
+</div>
+  <div class="map-phrase" id="map-phrase">"Experience Immersions, Honest And True"</div>
+</div><!-- end #map-wrap -->
+
+<!-- Fullscreen Node Card -->
+<div id="node-card-overlay">
+  <div id="node-card">
+    <div id="node-card-inner">
+      <div class="card-header">
+        <div>
+          <div class="card-title" id="card-title"></div>
+          <div class="card-type" id="card-type"></div>
+        </div>
+        <button class="card-close" id="card-close">&#215;</button>
+      </div>
+      <div class="card-divider" id="card-divider"></div>
+      <div class="card-desc" id="card-desc"></div>
+      <div class="card-tags" id="card-tags"></div>
+      <div id="card-conn-section" style="display:none">
+        <div class="card-conn-title" id="card-conn-title"></div>
+        <div class="card-conn-list" id="card-conn-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Splash logic v15 — optimized ──
+(function(){
+  const splash    = document.getElementById('splash');
+  const mapWrap   = document.getElementById('map-wrap');
+  const overlay   = document.getElementById('transition-overlay');
+  const canvas    = document.getElementById('splash-canvas');
+  const vigCanvas = document.getElementById('vignette-canvas');
+  const ctx       = canvas.getContext('2d');
+  const vigCtx    = vigCanvas.getContext('2d');
+  const logoWrap  = document.getElementById('splashLogo');
+  const phraseEl  = document.querySelector('.splash-phrase');
+  let W, H, animId, frame=0, transitioning=false;
+
+  splash.style.cursor = 'pointer';
+
+  // ── GRADIENT CACHE ──
+  const gradCache = new Map();
+
+  function resize(){
+    W = canvas.width = vigCanvas.width = window.innerWidth;
+    H = canvas.height = vigCanvas.height = window.innerHeight;
+    gradCache.clear();
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // easing
+  function easeInOutCubic(t){ return t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2; }
+  function easeOutQuart(t){ return 1-Math.pow(1-t,4); }
+  function easeInCubic(t){ return t*t*t; }
+  function easeOutExpo(t){ return t===1?1:1-Math.pow(2,-10*t); }
+  function getCachedGrad(x0,y0,x1,y1,rc,gc,bc,op){
+    // bucket opacity to 2dp to avoid rebuilding every frame
+    const opB = Math.round(op*50)/50;
+    const key = `${Math.round(x0)},${Math.round(y0)},${Math.round(x1)},${Math.round(y1)},${rc},${gc},${bc},${opB}`;
+    if(gradCache.has(key)) return gradCache.get(key);
+    if(gradCache.size > 600) {
+      // evict oldest 200 entries
+      let i=0; for(const k of gradCache.keys()){ gradCache.delete(k); if(++i>=200) break; }
+    }
+    const g = ctx.createLinearGradient(x0,y0,x1,y1);
+    g.addColorStop(0,  `rgba(${rc},${gc},${bc},${(op*0.48).toFixed(2)})`);
+    g.addColorStop(0.22,`rgba(${rc},${gc},${bc},${op.toFixed(2)})`);
+    g.addColorStop(1,  `rgba(${rc},${gc},${bc},0)`);
+    gradCache.set(key, g);
+    return g;
+  }
+
+  // ── IRIS FIBER SYSTEM — reduced to 180 fibers ──
+  const FIBER_COUNT = 180;
+  const fibers = [];
+
+  function buildFibers(){
+    fibers.length = 0;
+    gradCache.clear();
+    for(let i=0;i<FIBER_COUNT;i++){
+      const angle = (Math.PI*2/FIBER_COUNT)*i + (Math.random()-0.5)*0.055;
+      const roll  = Math.random();
+      let len;
+      if(roll < 0.30)      len = 0.06 + Math.random()*0.10;
+      else if(roll < 0.58) len = 0.16 + Math.random()*0.16;
+      else if(roll < 0.80) len = 0.32 + Math.random()*0.24;
+      else if(roll < 0.93) len = 0.56 + Math.random()*0.28;
+      else                 len = 0.84 + Math.random()*0.14;
+
+      const flareAmp   = len * (0.5 + Math.random()*1.3);
+      // varied speeds: some very slow lingering, some quick snaps
+      const flareSpeed = Math.random() < 0.2
+        ? 0.001 + Math.random()*0.0025  // 20%: very slow — linger and hold
+        : 0.005 + Math.random()*0.014;  // 80%: normal-fast
+      const flarePhase = Math.random()*Math.PI*2;
+      const flareMag   = Math.random() < 0.12 ? 1.6 : (0.4 + Math.random()*0.9);
+      // holdBias: 0=symmetric sine, 1=spends more time extended than retracted
+      const holdBias   = Math.random()*0.55;
+      const brightSpeed= 0.005 + Math.random()*0.014;
+      const brightPhase= Math.random()*Math.PI*2;
+      const brightAmp  = 0.04 + Math.random()*0.10;
+
+      fibers.push({
+        angle, baseAngle: angle,
+        len, baseLen: len,
+        curve: (Math.random()-0.5)*0.20,
+        // pre-compute color channels — avoid recalc every frame
+        rc: Math.round(172 + Math.random()*62),
+        gc: Math.round(122 + Math.random()*70),
+        bc: Math.round(33  + Math.random()*52),
+        width:  0.28 + Math.random()*0.85,
+        baseOpacity: 0.07 + Math.random()*0.09,
+        speed: 0.00005 + Math.random()*0.00009,
+        phase: Math.random()*Math.PI*2,
+        extendMult: 0.88 + Math.random()*0.28,
+        flareAmp, flareSpeed, flarePhase, flareMag, holdBias,
+        brightSpeed, brightPhase, brightAmp,
+        // cache last computed length/opacity for skip-frame optimization
+        _lastLen: len, _lastOp: 0.1, _dirty: true,
+      });
+    }
+  }
+  buildFibers();
+  window.addEventListener('resize', buildFibers);
+
+  // global state
+  let irisActivation = 0;
+  let irisExtend     = 0;
+  let splashZoom     = 1;
+  let mapFadeAlpha   = 0;
+
+  // ── SPARKS — reduced count ──
+  const sparks = [];
+  function spawnIdleSpark(){
+    const f = fibers[Math.floor(Math.random()*fibers.length)];
+    const R = Math.min(W,H)*0.5;
+    const pR = getPupilR();
+    sparks.push({
+      angle: f.angle + (Math.random()-0.5)*0.05,
+      dist: pR + Math.random()*(R*f.len - pR)*0.9,
+      speed: 0.00018 + Math.random()*0.00032,
+      size: 0.6 + Math.random()*1.2,
+      opacity: 0.16 + Math.random()*0.22,
+      life: 1.0,
+      decay: 0.005 + Math.random()*0.004,
+    });
+  }
+  for(let i=0;i<35;i++) spawnIdleSpark();
+  setInterval(()=>{ if(!transitioning && sparks.length < 60) spawnIdleSpark(); }, 200);
+
+  const activeSparks = [];
+
+  // spokes — drawn as single path batch
+  const SPOKE_COUNT = 10;
+  const spokes = [];
+  for(let i=0;i<SPOKE_COUNT;i++){
+    spokes.push({
+      angle: (Math.PI*2/SPOKE_COUNT)*i + Math.random()*0.2,
+      len: 0.46 + Math.random()*0.12,
+      opacity: 0.032 + Math.random()*0.022,
+    });
+  }
+
+  function getPupilR(){ return Math.min(W,H)*0.16; }
+
+  // ── VIGNETTE — only redrawn when strength changes meaningfully ──
+  let _lastVigStr = -1;
+  function drawVignette(strength){
+    const s = Math.round(strength*40)/40; // bucket to 0.025 steps
+    if(Math.abs(s - _lastVigStr) < 0.025 && s > 0){ return; }
+    _lastVigStr = s;
+    if(s<=0){ vigCtx.clearRect(0,0,W,H); vigCanvas.style.opacity=0; return; }
+    vigCanvas.style.opacity=1;
+    vigCtx.clearRect(0,0,W,H);
+    const cx=W/2, cy=H/2;
+    const innerR=Math.min(W,H)*0.12*(1-s*0.6);
+    const outerR=Math.max(W,H)*0.85;
+    const g=vigCtx.createRadialGradient(cx,cy,innerR,cx,cy,outerR);
+    g.addColorStop(0,'rgba(10,9,6,0)');
+    g.addColorStop(0.35+s*0.25,`rgba(10,9,6,${(0.3*s).toFixed(2)})`);
+    g.addColorStop(0.65+s*0.2, `rgba(10,9,6,${(0.7*s).toFixed(2)})`);
+    g.addColorStop(1,           `rgba(10,9,6,${(0.97*s).toFixed(2)})`);
+    vigCtx.fillStyle=g; vigCtx.fillRect(0,0,W,H);
+  }
+
+  let chromaFlash=0;
+  function drawChroma(){
+    if(chromaFlash<=0) return;
+    const cx=W/2,cy=H/2,s=chromaFlash*22,a=chromaFlash*0.18;
+    [[cx+s,cy,'255,60,40'],[cx-s,cy,'40,220,255']].forEach(([x,y,col])=>{
+      const g=vigCtx.createRadialGradient(x,y,0,x,y,Math.min(W,H)*0.5);
+      g.addColorStop(0,`rgba(${col},0)`);
+      g.addColorStop(0.4,`rgba(${col},${(a*0.5).toFixed(2)})`);
+      g.addColorStop(1,`rgba(${col},0)`);
+      vigCtx.fillStyle=g; vigCtx.fillRect(0,0,W,H);
+    });
+    const gg=vigCtx.createRadialGradient(cx,cy,0,cx,cy,Math.min(W,H)*0.36);
+    gg.addColorStop(0,`rgba(245,224,160,${(chromaFlash*0.2).toFixed(2)})`);
+    gg.addColorStop(1,'rgba(245,224,160,0)');
+    vigCtx.fillStyle=gg; vigCtx.fillRect(0,0,W,H);
+  }
+
+  let lensRings=[];
+  function spawnLensRing(){ lensRings.push({progress:0,opacity:1}); }
+  function drawLensRings(){
+    lensRings=lensRings.filter(r=>r.opacity>0);
+    for(const r of lensRings){
+      r.progress=Math.min(1,r.progress+0.032);
+      r.opacity=Math.max(0,1-r.progress*1.05);
+      const rad=r.progress*Math.max(W,H)*0.75;
+      vigCtx.beginPath(); vigCtx.arc(W/2,H/2,rad,0,Math.PI*2);
+      vigCtx.strokeStyle=`rgba(201,168,76,${r.opacity*0.42})`;
+      vigCtx.lineWidth=24*(1-r.progress); vigCtx.stroke();
+    }
+  }
+
+  // ── MAIN DRAW — skip-frame for non-critical elements ──
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    frame++;
+    const cx=W/2, cy=H/2;
+    const R   = Math.min(W,H)*0.5;
+    const pR  = getPupilR();
+    const rotDrift = frame*0.00020;
+    const diag = Math.sqrt(W*W+H*H)*0.52;
+    const isEvenFrame = (frame & 1) === 0; // alternate heavy ops
+
+    if(splashZoom > 1){
+      ctx.save();
+      ctx.translate(cx,cy);
+      ctx.scale(splashZoom,splashZoom);
+      ctx.translate(-cx,-cy);
+    }
+
+    // ── spokes — batch into single path per opacity level ──
+    const spokeA = 0.032*(1+irisActivation*1.8);
+    ctx.strokeStyle=`rgba(201,168,76,${spokeA.toFixed(3)})`;
+    ctx.lineWidth=0.5;
+    ctx.beginPath();
+    for(const sp of spokes){
+      const ang = sp.angle + rotDrift*0.32;
+      const far = R*sp.len + irisExtend*(diag - R*sp.len);
+      ctx.moveTo(cx+Math.cos(ang)*pR, cy+Math.sin(ang)*pR);
+      ctx.lineTo(cx+Math.cos(ang)*far, cy+Math.sin(ang)*far);
+    }
+    ctx.stroke();
+
+    // ── iris fibers ──
+    for(const f of fibers){
+      f.angle = f.baseAngle + rotDrift + Math.sin(frame*f.speed+f.phase)*0.009;
+
+      // organic flare: asymmetric sine so fibers spend more time extended
+      const rawSine    = Math.sin(frame * f.flareSpeed + f.flarePhase);
+      // holdBias shifts the sine up so the fiber lingers extended longer
+      const flarePulse = Math.max(0, Math.min(1, (rawSine + f.holdBias) / (1 + f.holdBias)));
+      // secondary harmonic adds unpredictability — different frequency
+      const harmonic   = Math.max(0, Math.sin(frame * f.flareSpeed * 1.73 + f.flarePhase * 0.6)) * 0.3;
+      const flaredLen  = f.baseLen + f.flareAmp * (flarePulse + harmonic) * f.flareMag * (1 - irisExtend);
+      f.len = Math.max(0.02, flaredLen);
+
+      const brightPulse = (1 + Math.sin(frame * f.brightSpeed + f.brightPhase)) * 0.5;
+      const liveOp      = f.baseOpacity + f.brightAmp * brightPulse;
+
+      const idleEnd  = R * f.len;
+      const fullExt  = diag * f.extendMult;
+      const fiberEnd = idleEnd + irisExtend*(fullExt - idleEnd);
+      const startR   = pR + 2;
+      if(fiberEnd - startR < 3) continue;
+
+      // skip gradient for very short fibers — flat stroke instead
+      const x0=cx+Math.cos(f.angle)*startR, y0=cy+Math.sin(f.angle)*startR;
+      const x1=cx+Math.cos(f.angle)*fiberEnd, y1=cy+Math.sin(f.angle)*fiberEnd;
+
+      const actB  = irisActivation*0.40, extB = irisExtend*0.32;
+      const finalOp = Math.min(0.90, liveOp + actB + extB);
+      const finalW  = f.width*(0.7+irisActivation*0.5+irisExtend*0.4);
+
+      ctx.lineWidth = finalW;
+
+      if(fiberEnd - startR < R*0.08){
+        // short fiber: flat color, no gradient
+        ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x1,y1);
+        ctx.strokeStyle=`rgba(${f.rc},${f.gc},${f.bc},${finalOp.toFixed(2)})`;
+        ctx.stroke();
+      } else {
+        // long fiber: gradient, cached
+        const midR    = (startR+fiberEnd)*0.5;
+        const perpAng = f.angle + Math.PI/2;
+        const cMag    = f.curve * (fiberEnd - startR);
+        const cpx=cx+Math.cos(f.angle)*midR+Math.cos(perpAng)*cMag;
+        const cpy=cy+Math.sin(f.angle)*midR+Math.sin(perpAng)*cMag;
+        const grad = getCachedGrad(x0,y0,x1,y1,f.rc,f.gc,f.bc,finalOp);
+        ctx.beginPath(); ctx.moveTo(x0,y0);
+        ctx.quadraticCurveTo(cpx,cpy,x1,y1);
+        ctx.strokeStyle=grad; ctx.stroke();
+      }
+    }
+
+    // ── pupil ring ──
+    {
+      const rA = 0.05+irisActivation*0.48+irisExtend*0.28;
+      ctx.beginPath(); ctx.arc(cx,cy,pR+3,0,Math.PI*2);
+      ctx.strokeStyle=`rgba(245,220,120,${rA.toFixed(2)})`;
+      ctx.lineWidth=1.0+irisActivation*3+irisExtend*2; ctx.stroke();
+      if(irisActivation>0.05||irisExtend>0.05){
+        const bl=ctx.createRadialGradient(cx,cy,0,cx,cy,pR*1.65);
+        bl.addColorStop(0,`rgba(201,168,76,${((irisActivation+irisExtend)*0.09).toFixed(3)})`);
+        bl.addColorStop(1,'rgba(201,168,76,0)');
+        ctx.fillStyle=bl; ctx.fillRect(0,0,W,H);
+      }
+    }
+
+    // ── map peek inside pupil ──
+    if(mapFadeAlpha > 0){
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx,cy,pR-1,0,Math.PI*2); ctx.clip();
+      ctx.fillStyle=`rgba(15,13,11,${mapFadeAlpha.toFixed(2)})`;
+      ctx.fillRect(cx-pR,cy-pR,pR*2,pR*2);
+      const mg=ctx.createRadialGradient(cx,cy,0,cx,cy,pR);
+      mg.addColorStop(0,`rgba(201,168,76,${(mapFadeAlpha*0.07).toFixed(3)})`);
+      mg.addColorStop(0.55,`rgba(26,23,20,${(mapFadeAlpha*0.92).toFixed(2)})`);
+      mg.addColorStop(1,`rgba(10,9,6,${mapFadeAlpha.toFixed(2)})`);
+      ctx.fillStyle=mg; ctx.fillRect(cx-pR,cy-pR,pR*2,pR*2);
+      ctx.restore();
+    }
+
+    // ── dark pupil ──
+    {
+      if(mapFadeAlpha > 0){
+        const pg=ctx.createRadialGradient(cx,cy,pR*0.55,cx,cy,pR);
+        pg.addColorStop(0,'rgba(0,0,0,0)');
+        pg.addColorStop(0.6,'rgba(5,4,3,0.5)');
+        pg.addColorStop(1,'rgba(10,9,6,1)');
+        ctx.fillStyle=pg; ctx.beginPath(); ctx.arc(cx,cy,pR,0,Math.PI*2); ctx.fill();
+      } else {
+        const pg2=ctx.createRadialGradient(cx,cy,0,cx,cy,pR);
+        pg2.addColorStop(0,'rgba(5,4,3,1)');
+        pg2.addColorStop(0.78,'rgba(7,6,4,0.97)');
+        pg2.addColorStop(1,'rgba(10,9,6,0)');
+        ctx.fillStyle=pg2; ctx.beginPath(); ctx.arc(cx,cy,pR,0,Math.PI*2); ctx.fill();
+      }
+    }
+
+    // ── sparks — skip every other frame when many present ──
+    const skipSparks = sparks.length > 40 && !isEvenFrame;
+    if(!skipSparks){
+      for(let i=sparks.length-1;i>=0;i--){
+        const sp=sparks[i];
+        sp.dist+=sp.speed*R; sp.life-=sp.decay;
+        if(sp.life<=0||sp.dist>diag*1.1){ sparks.splice(i,1); continue; }
+        const sx=cx+Math.cos(sp.angle+rotDrift)*sp.dist;
+        const sy=cy+Math.sin(sp.angle+rotDrift)*sp.dist;
+        const sa=sp.opacity*sp.life*(0.28+irisActivation*0.52+irisExtend*0.48);
+        if(sa < 0.02) continue;
+        const sg=ctx.createRadialGradient(sx,sy,0,sx,sy,sp.size*3);
+        sg.addColorStop(0,`rgba(245,230,160,${(sa*0.4).toFixed(2)})`);
+        sg.addColorStop(1,'rgba(245,230,160,0)');
+        ctx.fillStyle=sg; ctx.beginPath(); ctx.arc(sx,sy,sp.size*3,0,Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(sx,sy,sp.size,0,Math.PI*2);
+        ctx.fillStyle=`rgba(255,240,180,${sa.toFixed(2)})`; ctx.fill();
+      }
+    }
+
+    // ── active sparks ──
+    for(let i=activeSparks.length-1;i>=0;i--){
+      const sp=activeSparks[i];
+      sp.dist=Math.max(pR+4,sp.dist-sp.speed*R);
+      sp.life-=sp.decay;
+      if(sp.life<=0||sp.dist<=pR+5){ activeSparks.splice(i,1); continue; }
+      const sx=cx+Math.cos(sp.angle+rotDrift)*sp.dist;
+      const sy=cy+Math.sin(sp.angle+rotDrift)*sp.dist;
+      const sa=sp.opacity*sp.life;
+      if(sa < 0.03) continue;
+      ctx.beginPath(); ctx.arc(sx,sy,sp.size*1.2,0,Math.PI*2);
+      ctx.fillStyle=`rgba(255,248,200,${sa.toFixed(2)})`; ctx.fill();
+    }
+
+    // outer edge dark
+    {
+      const vg=ctx.createRadialGradient(cx,cy,R*0.48,cx,cy,Math.max(W,H)*0.82);
+      vg.addColorStop(0,'rgba(0,0,0,0)');
+      vg.addColorStop(1,'rgba(0,0,0,0.80)');
+      ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
+    }
+
+    if(splashZoom>1) ctx.restore();
+    animId=requestAnimationFrame(draw);
+  }
+  draw();
+
+  // logo hover
+  logoWrap.style.cursor='pointer';
+  logoWrap.addEventListener('mouseenter',()=>{
+    if(transitioning) return;
+    logoWrap.querySelector('svg').style.transition='filter 0.3s ease';
+    logoWrap.querySelector('svg').style.filter=
+      'drop-shadow(0 0 18px rgba(245,218,110,0.65)) drop-shadow(0 0 42px rgba(201,168,76,0.28))';
+  });
+  logoWrap.addEventListener('mouseleave',()=>{
+    if(transitioning) return;
+    logoWrap.querySelector('svg').style.transition='filter 0.5s ease';
+    logoWrap.querySelector('svg').style.filter='drop-shadow(0 0 12px rgba(201,168,76,0.18))';
+  });
+
+  // ── ENTER SEQUENCE ──
+  function enterMap(){
+    if(transitioning) return;
+    transitioning=true;
+    splash.style.cursor='default';
+    logoWrap.style.pointerEvents='none';
+    phraseEl.classList.add('dissolving');
+
+    // BEAT 1: ACTIVATE + EXTEND (850ms)
+    const ACT_DUR=850, actStart=performance.now();
+    for(let i=0;i<120;i++){
+      const f=fibers[Math.floor(Math.random()*fibers.length)];
+      const R2=Math.min(W,H)*0.5, pR=getPupilR();
+      activeSparks.push({
+        angle:f.angle+(Math.random()-0.5)*0.08,
+        dist:pR+Math.random()*(R2*f.len-pR)*0.88,
+        speed:0.003+Math.random()*0.005,
+        size:0.9+Math.random()*1.8,
+        opacity:0.6+Math.random()*0.4,
+        life:1.0, decay:0.009+Math.random()*0.007,
+      });
+    }
+    function activateTick(now){
+      const t=Math.min(1,(now-actStart)/ACT_DUR);
+      irisActivation=easeOutQuart(t);
+      irisExtend=easeInOutCubic(t);
+      if(t<1) requestAnimationFrame(activateTick);
+      else implode();
+    }
+    requestAnimationFrame(activateTick);
+
+    // BEAT 2: ZOOM INTO PUPIL (2400ms)
+    function implode(){
+      const IMP_DUR=2400, impStart=performance.now();
+      const CORE_X=995, CORE_Y=785, START_ZOOM=3.0;
+      zoom=START_ZOOM;
+      pan={x:window.innerWidth/2-CORE_X*START_ZOOM, y:window.innerHeight/2-CORE_Y*START_ZOOM};
+
+      // set up map-peek: clone the live SVG into the peek container
+      // the SVG transform is driven by the same zoom/pan vars
+      const peekEl = document.getElementById('map-peek');
+      const peekInner = document.getElementById('map-peek-inner');
+      // show the actual map-wrap SVG through a circular clip
+      // we do this by making map-wrap briefly visible under splash
+      mapWrap.style.display='flex';
+      mapWrap.style.flexDirection='column';
+      mapWrap.style.position='fixed';
+      mapWrap.style.top='0'; mapWrap.style.left='0';
+      mapWrap.style.zIndex='1';
+      mapWrap.style.pointerEvents='none';
+      peekEl.style.zIndex='2';
+      peekEl.style.opacity='1';
+
+      for(let i=0;i<180;i++){
+        const ang=Math.random()*Math.PI*2;
+        const R2=Math.min(W,H)*0.5;
+        activeSparks.push({
+          angle:ang, dist:getPupilR()+Math.random()*(R2*0.88),
+          speed:0.010+Math.random()*0.013,
+          size:0.8+Math.random()*2.2,
+          opacity:0.72+Math.random()*0.28,
+          life:1.0, decay:0.007+Math.random()*0.006,
+        });
+      }
+      logoWrap.querySelector('svg').style.transition='filter 0.08s ease';
+      logoWrap.querySelector('svg').style.filter=
+        'drop-shadow(0 0 52px rgba(245,218,110,0.90)) drop-shadow(0 0 105px rgba(201,168,76,0.48))';
+
+      function impTick(now){
+        const t=Math.min(1,(now-impStart)/IMP_DUR);
+        const targetZoom=Math.max(W,H)/(getPupilR()*0.82);
+        splashZoom=1+easeInCubic(t)*(targetZoom-1);
+        logoWrap.style.opacity=t>0.50?Math.max(0,1-easeOutQuart((t-0.50)/0.50)):1;
+        if(t>0.45) mapFadeAlpha=Math.min(1,easeOutQuart((t-0.45)/0.45));
+
+        // drive circular clip on map-peek — grows with splashZoom
+        // clip radius = pupilR * splashZoom, centered on screen
+        const clipR = Math.round(getPupilR() * splashZoom * 0.88);
+        const peekInner2 = document.getElementById('map-peek-inner');
+        if(peekInner2 && t > 0.1){
+          const peekA = Math.min(1, easeOutQuart((t-0.1)/0.55));
+          peekInner2.style.clipPath = `circle(${clipR}px at 50% 50%)`;
+          peekInner2.style.opacity = peekA.toFixed(2);
+        }
+
+        vigCtx.clearRect(0,0,W,H);
+        _lastVigStr=-1;
+        if(t>0.55) drawVignette(easeInOutCubic((t-0.55)/0.45));
+        if(t>0.78){ chromaFlash=Math.max(chromaFlash,(t-0.78)/0.22*0.80); }
+        if(chromaFlash>0){ chromaFlash=Math.max(0,chromaFlash-0.032); drawChroma(); }
+        if(t>0.70&&t<0.72) spawnLensRing();
+        if(t>0.84&&t<0.86) spawnLensRing();
+        drawLensRings();
+
+        if(t<1) requestAnimationFrame(impTick);
+        else fadeToBlack();
+      }
+      requestAnimationFrame(impTick);
+    }
+
+    // BEAT 3: BLACK CUT
+    function fadeToBlack(){
+      mapFadeAlpha=1;
+      const DUR=160, start=performance.now();
+      function tick(now){
+        const t=Math.min(1,(now-start)/DUR);
+        overlay.style.opacity=easeOutExpo(t);
+        vigCtx.clearRect(0,0,W,H);
+        if(t<1) requestAnimationFrame(tick);
+        else revealMap();
+      }
+      requestAnimationFrame(tick);
+    }
+
+    // BEAT 4: MAP REVEAL
+    function revealMap(){
+      cancelAnimationFrame(animId);
+      splash.style.display='none';
+      // restore map-wrap to normal
+      mapWrap.style.position='';
+      mapWrap.style.zIndex='';
+      mapWrap.style.pointerEvents='';
+      mapWrap.style.display='flex';
+      mapWrap.style.flexDirection='column';
+      // hide peek overlay
+      const peekEl2=document.getElementById('map-peek');
+      if(peekEl2) peekEl2.style.display='none';
+
+      const CORE_X=995, CORE_Y=785;
+      const END_ZOOM=0.42, START_ZOOM=3.0;
+      const svgW=window.innerWidth, svgH=window.innerHeight;
+      const startPanX=svgW/2-CORE_X*START_ZOOM, startPanY=svgH/2-CORE_Y*START_ZOOM;
+      const endPanX=svgW/2-CORE_X*END_ZOOM,     endPanY=svgH/2-CORE_Y*END_ZOOM;
+      zoom=START_ZOOM; pan={x:startPanX,y:startPanY};
+
+      setTimeout(()=>{
+        const REV_DUR=420, revStart=performance.now();
+        function revTick(now){
+          const t=Math.min(1,(now-revStart)/REV_DUR);
+          overlay.style.opacity=1-easeOutExpo(t);
+          if(t<1) requestAnimationFrame(revTick);
+          else overlay.style.opacity=0;
+        }
+        requestAnimationFrame(revTick);
+
+        let chromaEcho=0.22;
+        const ZOOM_DUR=2400, zoomStart=performance.now();
+        function zoomTick(now){
+          const t=Math.min(1,(now-zoomStart)/ZOOM_DUR);
+          const e=easeOutExpo(t);
+          zoom  =START_ZOOM+(END_ZOOM-START_ZOOM)*e;
+          pan.x =startPanX+(endPanX-startPanX)*e;
+          pan.y =startPanY+(endPanY-startPanY)*e;
+          vigCtx.clearRect(0,0,W,H);
+          _lastVigStr=-1;
+          const vigS=t<0.12?1:Math.max(0,1-easeOutQuart((t-0.12)/0.88));
+          drawVignette(vigS);
+          if(t<0.48){
+            const bT=t<0.08?t/0.08:1-(t-0.08)/0.40;
+            const bStr=Math.max(0,bT*0.26);
+            const bg=vigCtx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.min(W,H)*0.54);
+            bg.addColorStop(0,`rgba(245,224,160,${bStr.toFixed(3)})`);
+            bg.addColorStop(0.5,`rgba(201,168,76,${(bStr*0.36).toFixed(3)})`);
+            bg.addColorStop(1,'rgba(201,168,76,0)');
+            vigCtx.fillStyle=bg; vigCtx.fillRect(0,0,W,H);
+          }
+          if(t<0.2&&chromaEcho>0){
+            chromaEcho=Math.max(0,(0.2-t)/0.2*0.22);
+            chromaFlash=chromaEcho; drawChroma();
+          }
+          if(t<1) requestAnimationFrame(zoomTick);
+          else {
+            vigCtx.clearRect(0,0,W,H); _lastVigStr=-1; drawVignette(0);
+            if(typeof mapReady!=='undefined') mapReady=true;
+            const ph=document.getElementById('map-phrase'); if(ph){ setTimeout(()=>ph.classList.add('visible'),400); }
+          }
+        }
+        requestAnimationFrame(zoomTick);
+      },150);
+    }
+  }
+
+  splash.addEventListener('click', enterMap);
+  document.addEventListener('keydown',(e)=>{ if(e.key==='Enter'||e.key===' ') enterMap(); });
+})();
+</script>
+
+<script>
+// Pristine copy of the page source, captured before any runtime edits.
+// Used later to build a downloadable file with edited text baked in.
+const ORIGINAL_HTML = document.documentElement.outerHTML;
+
+const TYPE_COLORS = {
+  core:       { bg:"url(#coreGrad)", bgSolid:"#2a2010", border:"#C9A84C", text:"#F5D78E", dot:"#C9A84C" },
+  philosophy: { bg:"#1e1828", border:"#7B6FA0", text:"#C4B8E8", dot:"#7B6FA0" },
+  cognition:  { bg:"#141e28", border:"#4A9BC4", text:"#A8D8F0", dot:"#4A9BC4" },
+  physical:   { bg:"#141e18", border:"#4A8C5C", text:"#A8D4B8", dot:"#4A8C5C" },
+  creative:   { bg:"#241018", border:"#C4506A", text:"#F0A8B8", dot:"#C4506A" },
+  academic:   { bg:"#1e1428", border:"#8C5AC4", text:"#D0A8F0", dot:"#8C5AC4" },
+  career:     { bg:"#241c0c", border:"#C48C30", text:"#F0D0A0", dot:"#C48C30" },
+  growth:     { bg:"#101824", border:"#3A8CC4", text:"#A0C8F0", dot:"#3A8CC4" },
+};
+const TYPE_LABELS = {
+  core:"Core Identity", philosophy:"Faith & Philosophy", cognition:"Mind & Cognition",
+  physical:"Body & Physical", creative:"Creative Work", academic:"Academic Research",
+  career:"Career & Industry", growth:"Growth Edge",
+};
+
+// Spread-out positions, no overlaps at default zoom
+const NODES = [
+  { id:"core",         label:"ZenLux",               type:"core",       x:995,  y:785  },
+  // Philosophy cluster, upper left
+  { id:"faith",        label:"Faith",                 type:"philosophy", x:470,  y:350  },
+  { id:"tawakkul",     label:"Tawakkul",              type:"philosophy", x:155,  y:140  },
+  { id:"humility",     label:"Calibrated Humility",   type:"philosophy", x:110,   y:485  },
+  // Cognition cluster, upper right — pushed further right and spread vertically
+  { id:"nonlinear",    label:"Nonlinear Thinking",    type:"cognition",  x:1480,  y:220  },
+  { id:"systems",      label:"Systems Thinking",      type:"cognition",  x:1850, y:430  },
+  { id:"instinct",     label:"Sharp Instinct",        type:"cognition",  x:1680, y:730  },
+  { id:"metabolize",   label:"Metabolizes Influence", type:"cognition",  x:1460,  y:1060  },
+  // Physical cluster, left
+  { id:"body",         label:"Body Awareness",        type:"physical",   x:390,  y:950  },
+  { id:"adaptation",   label:"Fast Adaptation",       type:"physical",   x:60,   y:740  },
+  { id:"sleep",        label:"Biphasic Sleep",        type:"physical",   x:50,   y:1080  },
+  // Creative cluster, bottom center — more vertical spacing
+  { id:"feltmechanics",label:"Felt Mechanics",        type:"creative",   x:870,  y:1260  },
+  { id:"awakening",    label:"Awakening",             type:"creative",   x:1310,  y:1510  },
+  { id:"pain-ip",      label:"Pain (IP)",             type:"creative",   x:870,  y:1590  },
+  { id:"pasts",        label:"Pasts (IP)",            type:"creative",   x:560,  y:1490  },
+  { id:"label-ip",     label:"Label (IP)",            type:"creative",   x:230,  y:1650  },
+  { id:"ippattern",    label:"IP Pattern",            type:"creative",   x:60,   y:1450  },
+  // Academic cluster, right — pushed further right
+  { id:"litreview",    label:"Literature Review",     type:"academic",   x:1840, y:1040  },
+  // Career cluster, top right — more spread
+  { id:"metronomik",   label:"Metronomik",            type:"career",     x:2080, y:430  },
+  { id:"kaigan",       label:"Kaigan Games",          type:"career",     x:2130, y:130  },
+  { id:"drrazeef",     label:"Dr. Razeef",            type:"career",     x:1720, y:55  },
+  // Growth cluster, top center
+  { id:"externalize",  label:"Externalization",       type:"growth",     x:935,  y:290  },
+  { id:"portfolio",    label:"Portfolio",             type:"growth",     x:610,  y:60  },
+  // Animal Psychology — moved slightly to give more room from metabolize/instinct
+  { id:"animalpsych",  label:"Animal Psychology",     type:"creative",   x:1200,  y:1080  },
+  // New nodes
+  { id:"reactivenarrative", label:"Reactive Narrative",  type:"creative",   x:700,  y:1180  },
+  { id:"agencybeforeloss",  label:"Agency Before Loss",  type:"creative",   x:1080, y:1420  },
+  { id:"competitivegaming", label:"Competitive Gaming",  type:"cognition",  x:1780, y:960  },
+  { id:"thetruth",          label:"The Truth (IP)",      type:"creative",   x:1100, y:1700  },
+  { id:"aphantasia",        label:"Aphantasia",           type:"cognition",  x:2080, y:220   },
+];
+
+const EDGES = [
+  ["core","faith"],["core","nonlinear"],["core","body"],["core","feltmechanics"],["core","externalize"],["core","metronomik"],
+  ["faith","tawakkul"],["faith","humility"],["faith","instinct"],["faith","body"],
+  ["tawakkul","body"],["humility","instinct"],
+  ["nonlinear","systems"],["nonlinear","instinct"],["systems","feltmechanics"],["systems","litreview"],
+  ["instinct","metabolize"],["metabolize","feltmechanics"],["metabolize","ippattern"],
+  ["body","adaptation"],["body","sleep"],["adaptation","sleep"],
+  ["feltmechanics","awakening"],["feltmechanics","litreview"],["feltmechanics","portfolio"],
+  ["ippattern","pain-ip"],["ippattern","pasts"],["ippattern","label-ip"],
+  ["awakening","litreview"],["awakening","portfolio"],
+  ["metronomik","kaigan"],
+  ["drrazeef","portfolio"],["drrazeef","metronomik"],
+  ["externalize","portfolio"],["portfolio","metronomik"],
+  // Animal Psychology connections
+  ["animalpsych","feltmechanics"],["animalpsych","metabolize"],["animalpsych","ippattern"],["animalpsych","awakening"],
+  // Reactive Narrative connections
+  ["reactivenarrative","feltmechanics"],["reactivenarrative","instinct"],["reactivenarrative","core"],
+  // Agency Before Loss connections
+  ["agencybeforeloss","feltmechanics"],["agencybeforeloss","awakening"],["agencybeforeloss","ippattern"],
+  // Competitive Gaming connections
+  ["competitivegaming","instinct"],["competitivegaming","systems"],["competitivegaming","body"],["competitivegaming","litreview"],
+  // The Truth IP connections
+  ["thetruth","ippattern"],["thetruth","pain-ip"],["thetruth","feltmechanics"],
+  // Aphantasia connections
+  ["aphantasia","nonlinear"],["aphantasia","systems"],["aphantasia","reactivenarrative"],["aphantasia","core"],
+];
+
+const NODE_DATA = {
+  core:         { description:"Game designer and narrative architect based in Malaysia. Designs from the inside out: feeling first, structure follows. Operates at the intersection of game design, narrative, and human truth. Human experience is the core of human lives.", tags:["identity","foundation"] },
+  animalpsych:  { description:"Animal psychology as a narrative design tool. Humans attach to animal characters not because they are cute, but because the behavior is recognisably true. Start with genuine behavioral psychology, then find the story that lets that truth live. A direct application of Felt Mechanics at the character level: accurate behavior transfers feeling without announcement. The human connection to animals is arguably as strong, or stronger, than human connections to each other.", tags:["design","character","original"] },
+  faith:        { description:"Islam as foundation, not performance. Prophet Muhammad as the deepest human reference point, the standard of fully realized humanity. This shapes how meaning is handled: seriously, personally, without detachment.", tags:["foundation","practice"] },
+  tawakkul:     { description:"Informed trust. Not passive surrender but active reliance on what was given, while staying observant. Applied to body, instinct, and creative work alike. The posture that makes the instrument readable to itself.", tags:["philosophy","practice"] },
+  humility:     { description:"Not falsely modest, not inflated. Placed correctly relative to the standard. This posture keeps the instrument clean and the instinct accurate. Humility protects the signal from ego interference.", tags:["character","philosophy"] },
+  nonlinear:    { description:"Follows structural threads underneath surface topics. Extracts mechanism, not just observation. The problem comes from experience lacking. Understanding that moves faster than it can be explained.", tags:["cognition","strength"] },
+  systems:      { description:"Thinks in principles, not cases. Converts felt human truth into transferable, rigorous frameworks. Built the map for territory experienced designers navigate by instinct. The ludonarrative field gap was this applied to academia.", tags:["cognition","strength"] },
+  instinct:     { description:"Finely tuned signal reading with low interference. 30,000 hours of pattern recognition across competitive and narrative games. Most reliable when ego is not involved. Humility protects it. The observation was always simultaneous with the playing.", tags:["cognition","strength"] },
+  metabolize:   { description:"Absorbs without imitating. Processes experience structurally, not by surface reference. Creative instinct comes from what makes sense and what is neat. Every bad experience still has a living nerve inside it. Experiencing the character's life as it goes, as if it were our own life.", tags:["cognition","creative"] },
+  body:         { description:"Listens to pain signals, rests when needed. Trusts natural regulation over suppression. Decades of competitive play built a deep library of felt physical experience that feeds directly into design understanding. Experienced tennis extensively for 2 years, and years of attention to mental wellbeing.", tags:["physical","practice"] },
+  adaptation:   { description:"Rapid environmental calibration across thermal, sensory, and contextual registers. 2 to 4 days to adapt to temperature extremes. Fast recalibration across systems is a design asset, not just a physical one. Bad when too frequent, good when regulated.", tags:["physical","strength"] },
+  sleep:        { description:"Around 6 hours nightly plus daytime naps. Natural rhythm, not a compromise. High activation threshold wiring. The body knows what it needs. Trusting that keeps the instrument honest.", tags:["physical","practice"] },
+
+  feltmechanics:{ description:"Original design philosophy. Small mechanics that transfer feeling without announcement. Grounded cognition and procedural rhetoric. A stumble that carries grief. A constraint that is character, not a gameplay option. The player feels something they did not expect and never sees the seam. That is the standard of experiences and the heaviness of being a character.", tags:["philosophy","design","original"] },
+  awakening:    { description:"Narrative game in development. Protagonist Brian is an assassin who never kills. Not a gameplay option. A character constraint. The absence of death is the whole design. Three levels on a single night: Apartment, Outdoor, Organization. Every mechanic serves a person, not a system.", tags:["game","creative"] },
+  "pain-ip":    { description:"A son enters a deadly pain simulation to cover a family member's medical costs. Sacrifice made playable. The felt experience and the narrative are inseparable from the first moment. Inherited debt, parent-child structure, love as cost. Experiencing what it is to be in the world, and a partial glimpse of how the world works. Pain is what makes us stronger.", tags:["IP","strongest"] },
+  pasts:        { description:"Two retired assassins with mirrored losses are forced to protect a dying boss's daughter. Hills and Luke both carry losses that look the same from the outside. Their pasts, being redeemed, and how they actually face the very thing that changed their lives.", tags:["IP","creative"] },
+  "label-ip":   { description:"Siblings investigate their parents' death through the music industry. The discovery that your parents were full humans with failures before you arrived. A grief with no clean name. A past with no evidence. Two siblings wanting to know the truth, to clear their name from disgrace.", tags:["IP","creative"] },
+  ippattern:    { description:"Every concept shares one gravitational centre: characters carrying inherited obligation they did not choose. What do you do with what was given to you before you had a say? Family, love, loss, and what we leave behind. Not thematic repetition. Thematic depth. A real human experience translated into working concepts and format.", tags:["pattern","insight"] },
+  litreview:    { description:"Eight ludonarrative sources reviewed across transmedia, trauma, gender, ludic narrativity, artivism, fake news, historical memory, and futures theory. Geographic spread: China, USA, Malaysia, Spain, Germany, Indonesia. Covered to map the field before identifying what it is missing.", tags:["academic","research"] },
+  metronomik:   { description:"Primary target studio. Founded by Wan Hazmer, formerly of Final Fantasy XV. Aiming to be the best and learn from the best, while working toward becoming a narrative designer who wants to help people become themselves and feel confident being themselves through stories. Being human is the part we need to embrace, and most people ignore that and perform rather than being true.", tags:["goal","career"] },
+  kaigan:       { description:"Secondary target studio. Known for emotionally grounded narrative games in the Malaysian context. Culturally aligned and within the same industry orbit as Metronomik. Aligned with the mission to help humans through stories.", tags:["goal","career"] },
+  drrazeef:     { description:"Lecturer with 15 or more years in the field. A mentor and a fighter working to help Malaysian storytelling become a tool that helps people. Friends, with several collaborations planned for the future.", tags:["mentor","career"] },
+  externalize:  { description:"The primary and consistent growth edge. The work already exists at high quality internally. The gap is making it visible. Most content looks like a story but nothing inside it touches anyone. The limitations are being worked on to grow as a person. Overthinking has kept things stagnant for a while; breaking that barrier is the aim, just to keep working.", tags:["growth","challenge"] },
+  portfolio:    { description:"Active build across HTML layers. ZL monogram with fountain pen nib wave, gold gradient on dark background, tagline 'experience immersions, honest and true'. The visible body of work that earns the first conversation. Hoping to step into the scene and use games as a platform to achieve the mission of helping people.", tags:["growth","deliverable"] },
+  reactivenarrative: { description:"Named design methodology. Writing as it moves, not improvisation but compressed understanding running faster than narration. Give a starting point and it assembles itself from everything understood about what it means to carry something you did not choose. The instinct is trained by genuine feeling, not reference or imitation. Making the story flow clean and understandable, while relating it to human life as much as possible.", tags:["philosophy","design","original"] },
+  agencybeforeloss:  { description:"The player must own the moment before it is taken. Loss without agency is tragedy imposed. Loss after agency is tragedy earned. The difference is whether the player remembers it as something that happened to them or something they did. That distinction is the whole design. Players earn the win, they are not given it.", tags:["philosophy","design","original"] },
+  competitivegaming: { description:"Around 30,000 hours across Dota 2 at Ancient rank, StarCraft 2 at Diamond, and top-tier rankings across multiple titles. Not separate from the design work. The source of the pattern recognition the field cannot replicate. Academics have theory without the hours. This is the rare third thing: both running simultaneously. Leaning on human experience and becoming better because of games.", tags:["cognition","foundation"] },
+  aphantasia:        { description:"The inability to visualize mentally. Widely misread as a limitation. What it actually means: the internal signal travels through emotional weight and structural memory instead of pictures. No image stands between the feeling and the word. The writing comes out clean because the filter was never installed. Every framework built here was felt first, not drawn. It is not a missing sense. It is a different door to the same room.", tags:["cognition","strength","original"] },
+  thetruth:          { description:"A man raised by foster parents slowly discovers the full weight of his biological parents' sacrifices across his entire life. A debt that cannot be repaid because it was never witnessed. Described as the most emotionally heavy concept in the IP library. The question of what we owe to people we never got to thank.", tags:["IP","creative"] },
+};
+NODES.forEach(n => { n.description = NODE_DATA[n.id].description; n.tags = NODE_DATA[n.id].tags; });
+// Init animation seeds per node — rich per-node variance so same-type nodes never animate identically
+const NODE_ANIM_SEEDS = {};
+NODES.forEach((n,i)=>{
+  const r = ()=> Math.random();
+  NODE_ANIM_SEEDS[n.id] = {
+    phase:    i * 1.37 + r()*Math.PI*2,   // starting angle offset
+    phase2:   r()*Math.PI*2,              // secondary independent phase
+    speedMul: 0.55 + r()*0.90,            // 0.55x–1.45x speed variance
+    tickCount: Math.floor(14 + r()*12),   // cognition: 14–26 ticks
+    segCount:  Math.floor(8  + r()*8),    // academic: 8–16 segments
+    petalCount:Math.floor(4  + r()*5),    // creative: 4–8 petals
+    ringCount: Math.floor(2  + r()*3),    // physical: 2–4 rings
+    radarArms: Math.floor(1  + r()*2),    // career: 1–2 radar arms
+    gapSize:   0.30 + r()*0.55,           // growth: gap width variance
+    arcSpan1:  0.40 + r()*0.35,           // philosophy: outer arc span (fraction of PI)
+    arcSpan2:  0.25 + r()*0.22,           // philosophy: inner arc span
+    fiberDensity: Math.floor(80 + r()*60),// core: fiber count variance
+  };
+});
+
+// ── State ──
+let selected=null, filter="all", pan={x:133,y:-58}, zoom=0.52;
+let isPanning=false, panStart={x:0,y:0}, panOrigin={x:0,y:0};
+let hovered=null, pulseT=0, shimmerT=0, entranceDone=false;
+let hoveredId=null; // track by id to prevent sticky highlight
+// Pan-to-center animation
+let panAnim=null; // {fromX,fromY,toX,toY,startT,dur}
+function panToCenter(node){
+  const svgW = svg.clientWidth || 1300;
+  const svgH = svg.clientHeight || 700;
+  // Account for panel width when open (300px on right)
+  const panelOpen = true; // panel opens on click
+  const availW = svgW - 300;
+  const targetX = availW/2 - node.x * zoom;
+  const targetY = svgH/2 - node.y * zoom;
+  panAnim = { fromX:pan.x, fromY:pan.y, toX:targetX, toY:targetY, startT:performance.now(), dur:520 };
+}
+function easeInOut(t){ return t<0.5 ? 2*t*t : -1+(4-2*t)*t; }
+function tickPanAnim(){
+  if(!panAnim) return;
+  const t = Math.min(1,(performance.now()-panAnim.startT)/panAnim.dur);
+  const e = easeInOut(t);
+  pan.x = panAnim.fromX + (panAnim.toX - panAnim.fromX)*e;
+  pan.y = panAnim.fromY + (panAnim.toY - panAnim.fromY)*e;
+  if(t>=1) panAnim=null;
+}
+const entranceStart = performance.now();
+
+const svg=document.getElementById("map-svg");
+const gridLayer=document.getElementById("grid-layer");
+const edgeLayer=document.getElementById("edge-layer");
+let mapReady=false; // set true after zoom-out completes
+const nodeLayer=document.getElementById("node-layer");
+const particleLayer=document.getElementById("particle-layer");
+const panel=document.getElementById("panel");
+const nodePanel=document.getElementById("node-panel");
+const NS="http://www.w3.org/2000/svg";
+
+function el(tag,attrs={}){
+  const e=document.createElementNS(NS,tag);
+  for(const[k,v]of Object.entries(attrs))e.setAttribute(k,v);
+  return e;
+}
+function toScreen(x,y){return{x:x*zoom+pan.x,y:y*zoom+pan.y};}
+
+// ── Node radius and label wrapping ──
+// Font size bumped to 20 world-space. Radius calculated from wrapped lines.
+const NODE_FS      = 20.0;  // world-space font size for non-core nodes
+const NODE_CORE_FS = 26.0;  // world-space font size for core node
+const CHAR_W_RATIO = 0.60;  // Courier New approximate char width ratio
+const MAX_LINE_W   = 160;   // max world-space line width before wrapping
+
+function wrapLabel(label, maxW){
+  // Wrap label words to fit within maxW world-space pixels
+  const charW = NODE_FS * CHAR_W_RATIO;
+  const words = label.split(" ");
+  const lines = [];
+  let current = "";
+  for(const word of words){
+    const candidate = current ? current + " " + word : word;
+    if(candidate.length * charW > maxW && current){
+      lines.push(current);
+      current = word;
+    } else {
+      current = candidate;
+    }
+  }
+  if(current) lines.push(current);
+  return lines;
+}
+
+function getBaseR(node){
+  if(node.type==="core") return 120; // world-space radius for core (anchor)
+  const lines  = wrapLabel(node.label, MAX_LINE_W);
+  const charW  = NODE_FS * CHAR_W_RATIO;
+  const lineH  = NODE_FS * 1.42;
+  const maxLineChars = Math.max(...lines.map(l=>l.length));
+  const textW  = maxLineChars * charW;
+  const textH  = lines.length * lineH;
+  // radius must clear both dimensions with comfortable padding
+  const r = Math.max(58, Math.ceil(Math.sqrt((textW/2)*(textW/2) + (textH/2)*(textH/2)) + 22));
+  return r;
+}
+
+// Particles covering full world, extra density on left side
+const PARTICLES = [
+  // General spread across full world canvas
+  ...Array.from({length:110}, (_,i) => ({
+    x: Math.random() * 2000,
+    y: Math.random() * 1600,
+    vx: (Math.random()-0.5)*0.22,
+    vy: (Math.random()-0.5)*0.14,
+    size: Math.random()*1.8+0.4,
+    opacity: Math.random()*0.38+0.12,
+    opacityDir: Math.random()>0.5?1:-1,
+    opacitySpeed: Math.random()*0.0012+0.0005,
+    bright: i < 28,
+  })),
+  // Extra particles biased toward left side of world (x 0-700)
+  ...Array.from({length:48}, (_,i) => ({
+    x: Math.random() * 700,
+    y: Math.random() * 1600,
+    vx: (Math.random()-0.5)*0.20,
+    vy: (Math.random()-0.5)*0.14,
+    size: Math.random()*1.6+0.35,
+    opacity: Math.random()*0.35+0.10,
+    opacityDir: Math.random()>0.5?1:-1,
+    opacitySpeed: Math.random()*0.0012+0.0005,
+    bright: i < 12,
+  })),
+];
+
+function animateParticles(){
+  const W=svg.clientWidth||1600, H=svg.clientHeight||1100;
+  PARTICLES.forEach(p=>{
+    p.x+=p.vx; p.y+=p.vy;
+    p.opacity+=p.opacityDir*p.opacitySpeed;
+    const max = p.bright ? 0.62 : 0.44;
+    const min = p.bright ? 0.14 : 0.07;
+    if(p.opacity>max)p.opacityDir=-1;
+    if(p.opacity<min)p.opacityDir=1;
+    if(p.x<0)p.x=W; if(p.x>W)p.x=0;
+    if(p.y<0)p.y=H; if(p.y>H)p.y=0;
+  });
+}
+
+function drawParticles(){
+  particleLayer.innerHTML="";
+  PARTICLES.forEach(p=>{
+    const c=el("circle",{cx:p.x,cy:p.y,r:p.size,fill:"#C9A84C",opacity:p.opacity});
+    if(p.bright) c.setAttribute("filter","url(#softglow)");
+    particleLayer.appendChild(c);
+  });
+}
+
+// ── Entrance ──
+const ENTRANCE_DUR=1400;
+function getEntranceOpacity(node){
+  if(entranceDone) return 1;
+  const t=(performance.now()-entranceStart)/ENTRANCE_DUR;
+  const dx=node.x-995, dy=node.y-785;
+  const dist=Math.sqrt(dx*dx+dy*dy);
+  const delay=(dist/1100)*0.55;
+  return Math.max(0,Math.min(1,(t-delay)/0.45));
+}
+
+// ── Grid ──
+function drawGrid(){
+  gridLayer.innerHTML="";
+  const gs=60*zoom;
+  const ox=((pan.x%gs)+gs)%gs, oy=((pan.y%gs)+gs)%gs;
+  const W=svg.clientWidth||1600, H=svg.clientHeight||1100;
+  for(let x=ox;x<W;x+=gs) gridLayer.appendChild(el("line",{x1:x,y1:0,x2:x,y2:H,stroke:"rgba(201,168,76,0.022)","stroke-width":1}));
+  for(let y=oy;y<H;y+=gs) gridLayer.appendChild(el("line",{x1:0,y1:y,x2:W,y2:y,stroke:"rgba(201,168,76,0.022)","stroke-width":1}));
+}
+
+// ── Edges ──
+// ── Neuron Pulse System ──
+const neuronPulses = [];
+let neuronSpawnTimer = 0;
+const NEURON_MAX = 8;
+const NEURON_SPAWN_INTERVAL = 70; // frames between spawn attempts
+
+function spawnNeuronPulse(){
+  const vids = visibleIds();
+  const validEdges = EDGES.filter(([a,b])=>vids.has(a)&&vids.has(b));
+  if(!validEdges.length) return;
+  // pick random edge
+  const [a,b] = validEdges[Math.floor(Math.random()*validEdges.length)];
+  // random direction
+  const forward = Math.random() > 0.5;
+  const srcId = forward ? a : b;
+  const dstId = forward ? b : a;
+  const src = NODES.find(n=>n.id===srcId);
+  const dst = NODES.find(n=>n.id===dstId);
+  if(!src||!dst) return;
+  // color based on source node type
+  const col = TYPE_COLORS[src.type]?.border || '#C9A84C';
+  neuronPulses.push({
+    srcId, dstId,
+    t: 0,
+    // slow: 8-14 seconds to traverse, in frame units at ~60fps
+    speed: 1/(60 * (8 + Math.random()*6)),
+    color: col,
+    size: 2.2 + Math.random()*1.8,
+    opacity: 0.35 + Math.random()*0.30,
+    trailLen: 0.06 + Math.random()*0.08,
+  });
+}
+
+function drawNeuronPulses(){
+  const vids = visibleIds();
+  for(let i=neuronPulses.length-1;i>=0;i--){
+    const p = neuronPulses[i];
+    if(!vids.has(p.srcId)||!vids.has(p.dstId)){ neuronPulses.splice(i,1); continue; }
+    p.t += p.speed;
+    if(p.t > 1.05){ neuronPulses.splice(i,1); continue; }
+
+    const src = NODES.find(n=>n.id===p.srcId);
+    const dst = NODES.find(n=>n.id===p.dstId);
+    if(!src||!dst) continue;
+
+    const pa = toScreen(src.x, src.y);
+    const pb = toScreen(dst.x, dst.y);
+
+    // draw trail: series of fading circles behind the pulse head
+    const steps = 10;
+    for(let s=0;s<steps;s++){
+      const tr = p.t - (s/steps)*p.trailLen;
+      if(tr < 0 || tr > 1) continue;
+      const tx = pa.x + (pb.x-pa.x)*tr;
+      const ty = pa.y + (pb.y-pa.y)*tr;
+      const trailFade = (1 - s/steps);
+      const r = p.size * (0.3 + 0.7*trailFade);
+      const a = p.opacity * trailFade * Math.min(1, Math.min(p.t/0.05, (1-p.t)/0.05)*3);
+      if(a < 0.02) continue;
+      const circ = document.createElementNS(NS,'circle');
+      circ.setAttribute('cx', tx.toFixed(1));
+      circ.setAttribute('cy', ty.toFixed(1));
+      circ.setAttribute('r', r.toFixed(2));
+      circ.setAttribute('fill', p.color);
+      circ.setAttribute('opacity', a.toFixed(3));
+      if(s === 0) circ.setAttribute('filter','url(#glow)');
+      edgeLayer.appendChild(circ);
+    }
+  }
+}
+
+function tickNeuronPulses(){
+  neuronSpawnTimer++;
+  if(neuronSpawnTimer >= NEURON_SPAWN_INTERVAL){
+    neuronSpawnTimer = 0;
+    if(neuronPulses.length < NEURON_MAX) spawnNeuronPulse();
+  }
+}
+
+function drawEdges(){
+  edgeLayer.innerHTML="";
+  const vids=visibleIds();
+  const sp=(shimmerT*0.014)%1;
+  EDGES.forEach(([a,b],i)=>{
+    if(!vids.has(a)||!vids.has(b)) return;
+    const na=NODES.find(n=>n.id===a), nb=NODES.find(n=>n.id===b);
+    if(!na||!nb) return;
+    const pa=toScreen(na.x,na.y), pb=toScreen(nb.x,nb.y);
+    const isHiSel=selected&&(selected.id===a||selected.id===b);
+    const isHiHov=hovered&&(hovered.id===a||hovered.id===b);
+    const hi=isHiSel||isHiHov;
+    const line=el("line",{x1:pa.x,y1:pa.y,x2:pb.x,y2:pb.y,
+      stroke:hi?"rgba(201,168,76,0.92)":"rgba(255,255,255,0.28)",
+      "stroke-width":hi?2.4:1.2});
+    if(hi) line.setAttribute("filter","url(#glow)");
+    edgeLayer.appendChild(line);
+    if(isHiSel){
+      const off=(sp+i*0.11)%1;
+      const sx=pa.x+(pb.x-pa.x)*off, sy=pa.y+(pb.y-pa.y)*off;
+      edgeLayer.appendChild(el("circle",{cx:sx,cy:sy,r:2.5,fill:"#C9A84C",opacity:0.75,filter:"url(#glow)"}));
+    }
+  });
+}
+
+// ── Node Inner Animations ──
+// Pre-built fiber data for core iris (miniature version of splash)
+const CORE_FIBERS = (()=>{
+  const count = 120;
+  const arr = [];
+  for(let i=0;i<count;i++){
+    const angle = (Math.PI*2/count)*i + (Math.random()-0.5)*0.08;
+    const roll = Math.random();
+    let len;
+    if(roll < 0.28)      len = 0.08 + Math.random()*0.10;
+    else if(roll < 0.55) len = 0.18 + Math.random()*0.18;
+    else if(roll < 0.78) len = 0.36 + Math.random()*0.24;
+    else if(roll < 0.92) len = 0.58 + Math.random()*0.28;
+    else                 len = 0.82 + Math.random()*0.16;
+    arr.push({
+      angle,
+      len,
+      curve: (Math.random()-0.5)*0.22,
+      rc: Math.round(175 + Math.random()*60),
+      gc: Math.round(125 + Math.random()*65),
+      bc: Math.round(35  + Math.random()*50),
+      width: 0.5 + Math.random()*1.1,
+      baseOpacity: 0.22 + Math.random()*0.18,
+      speed: 0.00004 + Math.random()*0.00007,
+      phase: Math.random()*Math.PI*2,
+      flareSpeed: 0.004 + Math.random()*0.010,
+      flarePhase: Math.random()*Math.PI*2,
+      flareMag: 0.3 + Math.random()*0.8,
+    });
+  }
+  return arr;
+})();
+
+// Per-type node animation seeds initialized above after NODES definition
+
+const animLayer = ()=> document.getElementById('node-anim-layer');
+
+// ── Core Iris: drawn UNDER node circles so the circle body masks the center ──
+// Fibers radiate freely from center — node circle painted on top hides the inner portion
+// Net effect: rays appear to emerge from the circle's edge outward, exactly like the splash page
+function drawCoreIris(){
+  const il = document.getElementById('iris-layer');
+  if(!il) return;
+  il.innerHTML = '';
+  const coreNode = NODES.find(n=>n.type==='core');
+  if(!coreNode) return;
+  const vn = visibleNodes();
+  if(!vn.find(n=>n.id===coreNode.id)) return;
+
+  const pos    = toScreen(coreNode.x, coreNode.y);
+  const baseR  = getBaseR(coreNode)*zoom;
+  const s      = NODE_ANIM_SEEDS[coreNode.id] || { phase:0, speedMul:1 };
+  const sm     = s.speedMul;
+  const t      = pulseT;
+  const rot    = t * 0.00016 * sm;
+  const pR     = baseR * 0.18; // pupil — inner start of fibers (same as splash)
+
+  CORE_FIBERS.forEach(f=>{
+    const ang   = f.angle + rot + Math.sin(t * f.speed + f.phase) * 0.016;
+    const flare = 1 + Math.sin(t * f.flareSpeed + f.flarePhase) * f.flareMag * 0.25;
+    // fibers reach from pR all the way out to 3.2x the node radius — well beyond the edge
+    const far   = pR + f.len * (baseR * 3.2 - pR) * flare;
+    const op    = f.baseOpacity * (1.0 + Math.sin(t * f.flareSpeed * 0.7 + f.flarePhase) * 0.22);
+    if(op < 0.012) return;
+    const ln = document.createElementNS(NS,'line');
+    ln.setAttribute('x1',(pos.x + Math.cos(ang)*pR).toFixed(1));
+    ln.setAttribute('y1',(pos.y + Math.sin(ang)*pR).toFixed(1));
+    ln.setAttribute('x2',(pos.x + Math.cos(ang)*far).toFixed(1));
+    ln.setAttribute('y2',(pos.y + Math.sin(ang)*far).toFixed(1));
+    ln.setAttribute('stroke',`rgba(${f.rc},${f.gc},${f.bc},${op.toFixed(3)})`);
+    ln.setAttribute('stroke-width',(f.width * zoom).toFixed(2));
+    ln.setAttribute('stroke-linecap','round');
+    il.appendChild(ln);
+  });
+}
+
+function drawNodeAnimations(){
+  const al = animLayer(); if(!al) return;
+  al.innerHTML = "";
+  const vn = visibleNodes();
+  const t = pulseT;
+
+  // Per-node clip: each node gets its own clipPath so different nodes of same type don't share a clip
+  // We use inline clipPath per group rather than shared type clips
+  const defs = document.querySelector('#map-svg defs');
+
+  vn.forEach((node,nodeIdx)=>{
+    const pos   = toScreen(node.x, node.y);
+    const baseR = getBaseR(node)*zoom;
+    const s     = NODE_ANIM_SEEDS[node.id] || { phase:0, phase2:0, speedMul:1, tickCount:18, segCount:12, petalCount:6, ringCount:3, radarArms:1, gapSize:0.45, arcSpan1:0.55, arcSpan2:0.38 };
+    const ph    = s.phase;
+    const ph2   = s.phase2;
+    const sm    = s.speedMul; // individual speed multiplier
+
+    // Per-node clip circle — unique id so no sharing between nodes of same type
+    const clipId = `nclip-${node.id}`;
+    let clipEl = document.getElementById(clipId);
+    if(!clipEl){
+      const cp = document.createElementNS(NS,'clipPath');
+      cp.setAttribute('id', clipId);
+      const cc = document.createElementNS(NS,'circle');
+      cc.setAttribute('id', clipId+'-c');
+      cp.appendChild(cc);
+      defs.appendChild(cp);
+      clipEl = cp;
+    }
+    const cc = document.getElementById(clipId+'-c');
+    cc.setAttribute('cx', pos.x.toFixed(1));
+    cc.setAttribute('cy', pos.y.toFixed(1));
+    cc.setAttribute('r',  (baseR * 0.91).toFixed(1));
+
+    const g = document.createElementNS(NS,'g');
+    g.setAttribute('clip-path', `url(#${clipId})`);
+    g.style.pointerEvents = 'none';
+
+    if(node.type === 'core'){
+      // ── CORE: just the inner counter-rotating tick ring ──
+      // The iris fiber rays are drawn separately in drawCoreIris() UNDER the node circle
+      const pR       = baseR * 0.22;
+      const innerRot = -t * 0.00028 * sm;
+      for(let i=0;i<28;i++){
+        const ang = (Math.PI*2/28)*i + innerRot;
+        const r0  = pR * 0.42; const r1 = pR * 1.05;
+        const op2 = 0.09 + Math.sin(t*0.016 + i*0.22)*0.05;
+        const ln  = document.createElementNS(NS,'line');
+        ln.setAttribute('x1',(pos.x+Math.cos(ang)*r0).toFixed(1));
+        ln.setAttribute('y1',(pos.y+Math.sin(ang)*r0).toFixed(1));
+        ln.setAttribute('x2',(pos.x+Math.cos(ang)*r1).toFixed(1));
+        ln.setAttribute('y2',(pos.y+Math.sin(ang)*r1).toFixed(1));
+        ln.setAttribute('stroke',`rgba(245,215,120,${op2.toFixed(3)})`);
+        ln.setAttribute('stroke-width',(0.55*zoom).toFixed(2));
+        g.appendChild(ln);
+      }
+
+    } else if(node.type === 'philosophy'){
+      // ── CELESTIAL ARCS: two arcs orbiting at different speeds, spans vary per node ──
+      const col = '196,184,232';
+      const speed1 = 0.00036 * sm;  // +30%
+      const speed2 = 0.00023 * sm;  // +30%
+      // outer arc
+      const rot1  = t * speed1 + ph;
+      const arcR1 = baseR * 0.70;
+      const span1 = Math.PI * (s.arcSpan1 + Math.sin(t*0.007*sm + ph)*0.10);
+      const a1s = rot1, a1e = rot1 + span1;
+      const p1 = document.createElementNS(NS,'path');
+      p1.setAttribute('d',`M${(pos.x+Math.cos(a1s)*arcR1).toFixed(1)},${(pos.y+Math.sin(a1s)*arcR1).toFixed(1)} A${arcR1.toFixed(1)},${arcR1.toFixed(1)} 0 ${span1>Math.PI?1:0},1 ${(pos.x+Math.cos(a1e)*arcR1).toFixed(1)},${(pos.y+Math.sin(a1e)*arcR1).toFixed(1)}`);
+      p1.setAttribute('fill','none'); p1.setAttribute('stroke',`rgba(${col},0.28)`);
+      p1.setAttribute('stroke-width',(1.4*zoom).toFixed(2)); p1.setAttribute('stroke-linecap','round');
+      g.appendChild(p1);
+      // inner arc counter-rotate
+      const rot2  = -t * speed2 + ph2 + Math.PI*0.6;
+      const arcR2 = baseR * 0.44;
+      const span2 = Math.PI * (s.arcSpan2 + Math.sin(t*0.005*sm + ph2)*0.08);
+      const a2s = rot2, a2e = rot2 + span2;
+      const p2 = document.createElementNS(NS,'path');
+      p2.setAttribute('d',`M${(pos.x+Math.cos(a2s)*arcR2).toFixed(1)},${(pos.y+Math.sin(a2s)*arcR2).toFixed(1)} A${arcR2.toFixed(1)},${arcR2.toFixed(1)} 0 0,1 ${(pos.x+Math.cos(a2e)*arcR2).toFixed(1)},${(pos.y+Math.sin(a2e)*arcR2).toFixed(1)}`);
+      p2.setAttribute('fill','none'); p2.setAttribute('stroke',`rgba(${col},0.20)`);
+      p2.setAttribute('stroke-width',(0.9*zoom).toFixed(2)); p2.setAttribute('stroke-linecap','round');
+      g.appendChild(p2);
+      // third tiny arc at different radius, unique to each node via ph2
+      const rot3  = t * speed1 * 0.6 + ph2;
+      const arcR3 = baseR * 0.30;
+      const span3 = Math.PI * 0.22;
+      const p3 = document.createElementNS(NS,'path');
+      p3.setAttribute('d',`M${(pos.x+Math.cos(rot3)*arcR3).toFixed(1)},${(pos.y+Math.sin(rot3)*arcR3).toFixed(1)} A${arcR3.toFixed(1)},${arcR3.toFixed(1)} 0 0,1 ${(pos.x+Math.cos(rot3+span3)*arcR3).toFixed(1)},${(pos.y+Math.sin(rot3+span3)*arcR3).toFixed(1)}`);
+      p3.setAttribute('fill','none'); p3.setAttribute('stroke',`rgba(${col},0.12)`);
+      p3.setAttribute('stroke-width',(0.6*zoom).toFixed(2)); p3.setAttribute('stroke-linecap','round');
+      g.appendChild(p3);
+      // pulsing center dot
+      const dotA = 0.15 + Math.sin(t*0.012*sm + ph)*0.08;
+      const dc = document.createElementNS(NS,'circle');
+      dc.setAttribute('cx',pos.x.toFixed(1)); dc.setAttribute('cy',pos.y.toFixed(1));
+      dc.setAttribute('r',(2.0*zoom).toFixed(2)); dc.setAttribute('fill',`rgba(${col},${dotA.toFixed(3)})`);
+      g.appendChild(dc);
+
+    } else if(node.type === 'cognition'){
+      // ── TICK MARKS: radial spikes oscillating in length + a rotating ring ──
+      const col = '74,155,196';
+      const cnt = s.tickCount;
+      const rot = t * 0.00055 * sm + ph;  // slowed
+      // outer rotating ring
+      const rc = document.createElementNS(NS,'circle');
+      rc.setAttribute('cx',pos.x.toFixed(1)); rc.setAttribute('cy',pos.y.toFixed(1));
+      rc.setAttribute('r',(baseR*0.64).toFixed(1));
+      rc.setAttribute('fill','none'); rc.setAttribute('stroke',`rgba(${col},0.16)`);
+      rc.setAttribute('stroke-width',(0.7*zoom).toFixed(2));
+      g.appendChild(rc);
+      for(let i=0;i<cnt;i++){
+        const ang     = (Math.PI*2/cnt)*i + rot;
+        // each tick oscillates at its own frequency based on index + node phase
+        const wave    = Math.abs(Math.sin(t * (0.012 + i*0.0013) * sm + i*0.55 + ph));  // slowed
+        const tickLen = baseR * (0.10 + wave * 0.28);
+        const r0      = baseR * 0.50;
+        const r1      = r0 + tickLen;
+        const op      = 0.22 + wave * 0.32;  // was 0.15 + wave*0.28
+        const sw      = (0.7 + wave * 0.7) * zoom;
+        const ln = document.createElementNS(NS,'line');
+        ln.setAttribute('x1',(pos.x+Math.cos(ang)*r0).toFixed(1));
+        ln.setAttribute('y1',(pos.y+Math.sin(ang)*r0).toFixed(1));
+        ln.setAttribute('x2',(pos.x+Math.cos(ang)*r1).toFixed(1));
+        ln.setAttribute('y2',(pos.y+Math.sin(ang)*r1).toFixed(1));
+        ln.setAttribute('stroke',`rgba(${col},${op.toFixed(3)})`);
+        ln.setAttribute('stroke-width',sw.toFixed(2));
+        g.appendChild(ln);
+      }
+      // inner counter-rotating thin ring
+      const innerRot = -t * 0.00025 * sm + ph2;  // slowed
+      for(let i=0;i<8;i++){
+        const ang2 = (Math.PI*2/8)*i + innerRot;
+        const tick2 = document.createElementNS(NS,'line');
+        tick2.setAttribute('x1',(pos.x+Math.cos(ang2)*baseR*0.22).toFixed(1));
+        tick2.setAttribute('y1',(pos.y+Math.sin(ang2)*baseR*0.22).toFixed(1));
+        tick2.setAttribute('x2',(pos.x+Math.cos(ang2)*baseR*0.38).toFixed(1));
+        tick2.setAttribute('y2',(pos.y+Math.sin(ang2)*baseR*0.38).toFixed(1));
+        tick2.setAttribute('stroke',`rgba(${col},0.14)`);
+        tick2.setAttribute('stroke-width',(0.6*zoom).toFixed(2));
+        g.appendChild(tick2);
+      }
+
+    } else if(node.type === 'physical'){
+      // ── BREATH RINGS: expanding concentric rings, ring count varies per node ──
+      const col = '74,140,92';
+      const cnt = s.ringCount;
+      const speed = 0.00117 * sm;  // +30%
+      for(let ring=0;ring<cnt;ring++){
+        const phase2 = (t * speed + ph + ring*(1/cnt)) % 1;
+        const r   = baseR * 0.14 + phase2 * baseR * 0.76;
+        const op  = Math.max(0, (1 - phase2) * 0.26);
+        if(op < 0.01) continue;
+        const sw  = (1.6 * zoom * (1 - phase2 * 0.6)).toFixed(2);
+        const circ = document.createElementNS(NS,'circle');
+        circ.setAttribute('cx',pos.x.toFixed(1)); circ.setAttribute('cy',pos.y.toFixed(1));
+        circ.setAttribute('r', r.toFixed(1));
+        circ.setAttribute('fill','none');
+        circ.setAttribute('stroke',`rgba(${col},${op.toFixed(3)})`);
+        circ.setAttribute('stroke-width',sw);
+        g.appendChild(circ);
+      }
+      // slow rotating cross — unique angle per node
+      const crossRot = t * 0.00052 * sm + ph;  // +30%
+      for(let i=0;i<4;i++){
+        const ang = (Math.PI/4)*i*2 + crossRot;  // 4 arms at 90deg, rotated
+        const op2 = 0.08 + Math.sin(t*0.008*sm + ph)*0.04;
+        const cr = document.createElementNS(NS,'line');
+        cr.setAttribute('x1',(pos.x+Math.cos(ang)*baseR*0.06).toFixed(1));
+        cr.setAttribute('y1',(pos.y+Math.sin(ang)*baseR*0.06).toFixed(1));
+        cr.setAttribute('x2',(pos.x+Math.cos(ang)*baseR*0.32).toFixed(1));
+        cr.setAttribute('y2',(pos.y+Math.sin(ang)*baseR*0.32).toFixed(1));
+        cr.setAttribute('stroke',`rgba(${col},${op2.toFixed(3)})`);
+        cr.setAttribute('stroke-width',(0.7*zoom).toFixed(2));
+        g.appendChild(cr);
+      }
+
+    } else if(node.type === 'creative'){
+      // ── ORGANIC PETALS: rotating bloom, petal count and speed unique per node ──
+      const col = '196,80,106';
+      const cnt = s.petalCount;
+      const rot = t * 0.00046 * sm + ph;  // +30% creative
+      for(let i=0;i<cnt;i++){
+        const ang     = (Math.PI*2/cnt)*i + rot;
+        // each petal breathes at its own rate
+        const breathe = 1 + Math.sin(t * (0.010 + i*0.003) * sm + i*1.1 + ph) * 0.22;
+        const pR2     = baseR * 0.30 * breathe;
+        const cx2     = pos.x + Math.cos(ang) * baseR * 0.36;
+        const cy2     = pos.y + Math.sin(ang) * baseR * 0.36;
+        const op      = 0.09 + Math.sin(t * 0.008 * sm + i * 0.95 + ph2) * 0.07;
+        const ell = document.createElementNS(NS,'ellipse');
+        ell.setAttribute('cx', cx2.toFixed(1)); ell.setAttribute('cy', cy2.toFixed(1));
+        ell.setAttribute('rx', (pR2*0.52).toFixed(1)); ell.setAttribute('ry', pR2.toFixed(1));
+        ell.setAttribute('fill',   `rgba(${col},${Math.max(0.01,op).toFixed(3)})`);
+        ell.setAttribute('stroke', `rgba(${col},${Math.min(0.40,Math.max(0.04,op*2.0)).toFixed(3)})`);
+        ell.setAttribute('stroke-width', (0.7*zoom).toFixed(2));
+        const rotDeg = (ang*180/Math.PI) + 90;
+        ell.setAttribute('transform',`rotate(${rotDeg.toFixed(1)},${cx2.toFixed(1)},${cy2.toFixed(1)})`);
+        g.appendChild(ell);
+      }
+      // center shimmer ring
+      const shimR = baseR * (0.18 + Math.sin(t*0.014*sm+ph)*0.06);
+      const shimOp = 0.10 + Math.sin(t*0.018*sm+ph2)*0.06;
+      const shimC = document.createElementNS(NS,'circle');
+      shimC.setAttribute('cx',pos.x.toFixed(1)); shimC.setAttribute('cy',pos.y.toFixed(1));
+      shimC.setAttribute('r',shimR.toFixed(1)); shimC.setAttribute('fill','none');
+      shimC.setAttribute('stroke',`rgba(${col},${shimOp.toFixed(3)})`);
+      shimC.setAttribute('stroke-width',(0.7*zoom).toFixed(2));
+      g.appendChild(shimC);
+
+    } else if(node.type === 'academic'){
+      // ── DASHED RING: rotating segments, count and gap varies per node ──
+      const col = '140,90,196';
+      const cnt  = s.segCount;
+      const rot  = t * 0.00049 * sm + ph;  // +30% academic
+      const ringR = baseR * 0.64;
+      const segAng = Math.PI*2/cnt;
+      const gapFrac = 0.22 + (s.gapSize - 0.30) * 0.3; // 0.22–0.38 gap
+      for(let i=0;i<cnt;i++){
+        const a0 = i*segAng + rot;
+        const a1 = a0 + segAng*(1-gapFrac);
+        // each segment flickers at its own rate
+        const op = 0.16 + Math.sin(t*(0.006+i*0.001)*sm + i*0.60 + ph)*0.09;
+        const x0 = pos.x+Math.cos(a0)*ringR; const y0 = pos.y+Math.sin(a0)*ringR;
+        const x1 = pos.x+Math.cos(a1)*ringR; const y1 = pos.y+Math.sin(a1)*ringR;
+        const seg = document.createElementNS(NS,'path');
+        seg.setAttribute('d',`M${x0.toFixed(1)},${y0.toFixed(1)} A${ringR.toFixed(1)},${ringR.toFixed(1)} 0 0,1 ${x1.toFixed(1)},${y1.toFixed(1)}`);
+        seg.setAttribute('fill','none');
+        seg.setAttribute('stroke',`rgba(${col},${op.toFixed(3)})`);
+        seg.setAttribute('stroke-width',(1.2*zoom).toFixed(2));
+        seg.setAttribute('stroke-linecap','round');
+        g.appendChild(seg);
+      }
+      // inner cross — counter-rotates at unique speed
+      const crossRot = -t * 0.00033 * sm + ph2;  // +30%
+      for(let i=0;i<4;i++){
+        const ang2 = (Math.PI/2)*i + crossRot;
+        const op2 = 0.08 + Math.sin(t*0.005*sm + i*0.8 + ph)*0.05;
+        const ch = document.createElementNS(NS,'line');
+        ch.setAttribute('x1',(pos.x+Math.cos(ang2)*baseR*0.06).toFixed(1));
+        ch.setAttribute('y1',(pos.y+Math.sin(ang2)*baseR*0.06).toFixed(1));
+        ch.setAttribute('x2',(pos.x+Math.cos(ang2)*baseR*0.30).toFixed(1));
+        ch.setAttribute('y2',(pos.y+Math.sin(ang2)*baseR*0.30).toFixed(1));
+        ch.setAttribute('stroke',`rgba(${col},${op2.toFixed(3)})`);
+        ch.setAttribute('stroke-width',(0.7*zoom).toFixed(2));
+        g.appendChild(ch);
+      }
+
+    } else if(node.type === 'career'){
+      // ── RADAR SWEEP: arm count varies per node, speed unique ──
+      const col  = '196,140,48';
+      const arms = s.radarArms;
+      const rot  = t * 0.00156 * sm + ph;  // +30% career
+      const sweepR = baseR * 0.78;
+      // reference ring
+      const oc = document.createElementNS(NS,'circle');
+      oc.setAttribute('cx',pos.x.toFixed(1)); oc.setAttribute('cy',pos.y.toFixed(1));
+      oc.setAttribute('r',sweepR.toFixed(1));
+      oc.setAttribute('fill','none'); oc.setAttribute('stroke',`rgba(${col},0.17)`);
+      oc.setAttribute('stroke-width',(0.7*zoom).toFixed(2));
+      g.appendChild(oc);
+      // inner ring
+      const ic = document.createElementNS(NS,'circle');
+      ic.setAttribute('cx',pos.x.toFixed(1)); ic.setAttribute('cy',pos.y.toFixed(1));
+      ic.setAttribute('r',(baseR*0.28).toFixed(1));
+      ic.setAttribute('fill','none'); ic.setAttribute('stroke',`rgba(${col},0.07)`);
+      ic.setAttribute('stroke-width',(0.5*zoom).toFixed(2));
+      g.appendChild(ic);
+      for(let arm=0;arm<arms;arm++){
+        const armRot = rot + arm*(Math.PI*2/arms);
+        // trail
+        for(let i=4;i>=0;i--){
+          const tr = armRot - i*0.20;
+          const op = i===0 ? 0.46 : (0.24 - i*0.044);  // was 0.34 / 0.18
+          if(op < 0.01) continue;
+          const sw = (i===0 ? 1.1 : 0.9-i*0.12) * zoom;
+          const tl = document.createElementNS(NS,'line');
+          tl.setAttribute('x1',pos.x.toFixed(1)); tl.setAttribute('y1',pos.y.toFixed(1));
+          tl.setAttribute('x2',(pos.x+Math.cos(tr)*sweepR).toFixed(1));
+          tl.setAttribute('y2',(pos.y+Math.sin(tr)*sweepR).toFixed(1));
+          tl.setAttribute('stroke',`rgba(${col},${op.toFixed(3)})`);
+          tl.setAttribute('stroke-width',sw.toFixed(2));
+          g.appendChild(tl);
+        }
+        // leading dot
+        const dotOp = 0.45 + Math.sin(t*0.028*sm+ph)*0.15;
+        const dd = document.createElementNS(NS,'circle');
+        dd.setAttribute('cx',(pos.x+Math.cos(armRot)*sweepR).toFixed(1));
+        dd.setAttribute('cy',(pos.y+Math.sin(armRot)*sweepR).toFixed(1));
+        dd.setAttribute('r',(1.8*zoom).toFixed(2));
+        dd.setAttribute('fill',`rgba(${col},${dotOp.toFixed(3)})`);
+        g.appendChild(dd);
+      }
+
+    } else if(node.type === 'growth'){
+      // ── INCOMPLETE RING: gap size and rotation speed varies per node ──
+      const col    = '58,140,196';
+      const rot    = t * 0.00031 * sm + ph;  // +30% growth
+      const ringR2 = baseR * 0.64;
+      const gapSz  = s.gapSize + Math.sin(t*0.005*sm + ph)*0.10; // breathing gap
+      const arcStart = rot + gapSz/2;
+      const arcEnd   = rot + Math.PI*2 - gapSz/2;
+      const x0g = pos.x + Math.cos(arcStart)*ringR2;
+      const y0g = pos.y + Math.sin(arcStart)*ringR2;
+      const x1g = pos.x + Math.cos(arcEnd)*ringR2;
+      const y1g = pos.y + Math.sin(arcEnd)*ringR2;
+      const flickerOp = 0.22 + Math.sin(t*0.020*sm + ph)*0.09;
+      const arcPath = document.createElementNS(NS,'path');
+      arcPath.setAttribute('d',`M${x0g.toFixed(1)},${y0g.toFixed(1)} A${ringR2.toFixed(1)},${ringR2.toFixed(1)} 0 1,1 ${x1g.toFixed(1)},${y1g.toFixed(1)}`);
+      arcPath.setAttribute('fill','none');
+      arcPath.setAttribute('stroke',`rgba(${col},${flickerOp.toFixed(3)})`);
+      arcPath.setAttribute('stroke-width',(1.3*zoom).toFixed(2));
+      arcPath.setAttribute('stroke-linecap','round');
+      g.appendChild(arcPath);
+      // second inner incomplete ring, counter-rotates at different speed
+      const rot2b   = -t * 0.00021 * sm + ph2;  // +30%
+      const ringR2b = baseR * 0.40;
+      const gapSz2  = (s.gapSize * 1.4) + Math.sin(t*0.007*sm+ph2)*0.12;
+      const as2 = rot2b + gapSz2/2;
+      const ae2 = rot2b + Math.PI*2 - gapSz2/2;
+      const ap2 = document.createElementNS(NS,'path');
+      ap2.setAttribute('d',`M${(pos.x+Math.cos(as2)*ringR2b).toFixed(1)},${(pos.y+Math.sin(as2)*ringR2b).toFixed(1)} A${ringR2b.toFixed(1)},${ringR2b.toFixed(1)} 0 1,1 ${(pos.x+Math.cos(ae2)*ringR2b).toFixed(1)},${(pos.y+Math.sin(ae2)*ringR2b).toFixed(1)}`);
+      ap2.setAttribute('fill','none');
+      ap2.setAttribute('stroke',`rgba(${col},${(flickerOp*0.6).toFixed(3)})`);
+      ap2.setAttribute('stroke-width',(0.8*zoom).toFixed(2));
+      ap2.setAttribute('stroke-linecap','round');
+      g.appendChild(ap2);
+      // sparks at open ends
+      for(const ang3 of [arcStart, arcEnd]){
+        const sp = document.createElementNS(NS,'circle');
+        sp.setAttribute('cx',(pos.x+Math.cos(ang3)*ringR2).toFixed(1));
+        sp.setAttribute('cy',(pos.y+Math.sin(ang3)*ringR2).toFixed(1));
+        sp.setAttribute('r',(1.8*zoom).toFixed(2));
+        sp.setAttribute('fill',`rgba(${col},${(flickerOp*1.8).toFixed(3)})`);
+        g.appendChild(sp);
+      }
+    }
+
+    al.appendChild(g);
+  });
+}
+
+// ── Nodes ──
+function drawNodes(){
+  nodeLayer.innerHTML="";
+  const vn=visibleNodes();
+  const connIds=selected?new Set(getConnected(selected.id).map(n=>n.id)):new Set();
+  const hovConnIds=hovered?new Set(getConnected(hovered.id).map(n=>n.id)):new Set();
+
+  vn.forEach(node=>{
+    const pos=toScreen(node.x,node.y);
+    const c=TYPE_COLORS[node.type];
+    const isSel=selected?.id===node.id;
+    const isHov=hovered?.id===node.id;
+    const isConn=(!!selected&&connIds.has(node.id))||(!!hovered&&hovConnIds.has(node.id));
+    const dimmed=!!selected&&!isSel&&!isConn;
+    const eo=getEntranceOpacity(node);
+    const opacity=dimmed?0.22*eo:eo;
+
+    let baseR=getBaseR(node)*zoom;
+    if(node.type==="core") baseR+=Math.sin(pulseT*0.038)*3.5*zoom;
+    if(isHov&&node.type!=="core") baseR*=1.07;
+
+    const g=el("g"); g.style.cursor="pointer";
+
+    // Core: double halo rings
+    if(node.type==="core"){
+      const pulse=Math.sin(pulseT*0.038);
+      g.appendChild(el("circle",{cx:pos.x,cy:pos.y,r:baseR+8, fill:"none",stroke:"#F5E0A0","stroke-width":1.2,opacity:0.28+pulse*0.12,filter:"url(#glow2)"}));
+      g.appendChild(el("circle",{cx:pos.x,cy:pos.y,r:baseR+22,fill:"none",stroke:"#C9A84C","stroke-width":0.8,opacity:0.20+pulse*0.08,filter:"url(#glow3)"}));
+      g.appendChild(el("circle",{cx:pos.x,cy:pos.y,r:baseR+42,fill:"none",stroke:"#C9A84C","stroke-width":0.35,opacity:0.10+pulse*0.04}));
+    }
+    // Selection/hover ring
+    if(isSel) g.appendChild(el("circle",{cx:pos.x,cy:pos.y,r:baseR+10,fill:"none",stroke:c.border,"stroke-width":1,opacity:0.28,filter:"url(#glow3)"}));
+    else if(isConn) g.appendChild(el("circle",{cx:pos.x,cy:pos.y,r:baseR+6,fill:"none",stroke:c.border,"stroke-width":0.7,opacity:0.2,filter:"url(#glow)"}));
+
+    // Body circle
+    const circle=el("circle",{cx:pos.x,cy:pos.y,r:baseR,
+      fill:node.type==="core"?"url(#coreGrad)":c.bg,
+      stroke:c.border,
+      "stroke-width":(isSel?2.4:isHov?1.9:1.5)*zoom,
+      opacity});
+    if(isSel||node.type==="core") circle.setAttribute("filter","url(#glow2)");
+    else if(isHov) circle.setAttribute("filter","url(#softglow)");
+    g.appendChild(circle);
+
+    // Label text — wrapped to fit inside circle
+    const isCore = node.type==="core";
+    const fsSrc  = isCore ? NODE_CORE_FS : NODE_FS;
+    // Zoom-dependent font: scales with zoom but compressed so text stays readable at low zoom
+    const zoomScale = Math.pow(zoom, 0.62);
+    const fs = fsSrc * zoomScale;
+    const lines = isCore ? [node.label] : wrapLabel(node.label, MAX_LINE_W);
+
+    const lineH  = fs * 1.42;
+    const totalH = (lines.length - 1) * lineH;
+    lines.forEach((line, li)=>{
+      const ty = pos.y - totalH/2 + li*lineH;
+      const t  = el("text",{x:pos.x, y:ty, "text-anchor":"middle", "dominant-baseline":"middle",
+        fill:c.text, "font-size":fs, "font-weight":isCore?800:700,
+        "font-family":"'Courier New',monospace", "letter-spacing":isCore?"0.08em":"0.03em", opacity});
+      t.style.pointerEvents = "none";
+      t.textContent = line;
+      g.appendChild(t);
+    });
+
+    // Events — use id to track, not object reference
+    g.addEventListener("mouseenter",()=>{ hovered=node; hoveredId=node.id; });
+    g.addEventListener("mouseleave",()=>{ hovered=null; hoveredId=null; });
+    g.addEventListener("mousedown",(e)=>{
+      e.stopPropagation();
+      const svgRect = svg.getBoundingClientRect();
+      const sx=e.clientX,sy=e.clientY; let drag=false;
+      const mv=(me)=>{
+        if(!drag&&(Math.abs(me.clientX-sx)>5||Math.abs(me.clientY-sy)>5)){drag=true;svg.classList.add("panning");}
+        if(drag){node.x=(me.clientX-svgRect.left-pan.x)/zoom;node.y=(me.clientY-svgRect.top-pan.y)/zoom;}
+      };
+      const up=()=>{
+        window.removeEventListener("mousemove",mv);window.removeEventListener("mouseup",up);
+        svg.classList.remove("panning");
+        if(!drag){ if(selected?.id===node.id){ closeCard(); } else { openCard(node); } }
+      };
+      window.addEventListener("mousemove",mv);window.addEventListener("mouseup",up);
+    });
+    g.addEventListener("touchstart",(e)=>{
+      e.stopPropagation();e.preventDefault();
+      const t0=e.touches[0],sx=t0.clientX,sy=t0.clientY;let drag=false;
+      const mv=(te)=>{const t=te.touches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(!drag&&(Math.abs(dx)>8||Math.abs(dy)>8))drag=true;if(drag){node.x=(t.clientX-pan.x)/zoom;node.y=(t.clientY-pan.y)/zoom;}};
+      const up=()=>{g.removeEventListener("touchmove",mv);g.removeEventListener("touchend",up);if(!drag){ if(selected?.id===node.id){ closeCard(); } else { openCard(node); } }};
+      g.addEventListener("touchmove",mv,{passive:false});g.addEventListener("touchend",up);
+    },{passive:false});
+    nodeLayer.appendChild(g);
+  });
+}
+
+// ── Loop (overridden below with burst support) ──
+function loop(){
+  pulseT++; shimmerT++;
+  animateParticles();
+  tickNeuronPulses();
+  if(!entranceDone&&performance.now()-entranceStart>ENTRANCE_DUR+800) entranceDone=true;
+  drawParticles(); drawGrid(); drawEdges(); drawNeuronPulses(); drawCoreIris(); drawNodes(); drawNodeAnimations();
+  requestAnimationFrame(loop);
+}
+
+// ── Helpers ──
+function visibleNodes(){return filter==="all"?NODES:NODES.filter(n=>n.type===filter||n.type==="core");}
+function visibleIds(){return new Set(visibleNodes().map(n=>n.id));}
+function getConnected(id){
+  const ids=new Set(EDGES.filter(([a,b])=>a===id||b===id).flatMap(([a,b])=>[a,b]).filter(x=>x!==id));
+  return NODES.filter(n=>ids.has(n.id));
+}
+
+// ── Panel ──
+// ── Fullscreen Card System ──
+const cardOverlay   = document.getElementById("node-card-overlay");
+const cardEl        = document.getElementById("node-card");
+const cardTitle     = document.getElementById("card-title");
+const cardType      = document.getElementById("card-type");
+const cardDivider   = document.getElementById("card-divider");
+const cardDesc      = document.getElementById("card-desc");
+const cardTags      = document.getElementById("card-tags");
+const cardConnSec   = document.getElementById("card-conn-section");
+const cardConnTitle = document.getElementById("card-conn-title");
+const cardConnList  = document.getElementById("card-conn-list");
+let cardOpen = false, cardAnimating = false;
+let _cardOrigin = null; // {x,y,w,h} — node screen rect when opened
+
+// ── Spring animation engine ──
+// Models a damped spring: position, velocity, target
+function animateCard(fromRect, toRect, duration, onDone){
+  // set starting position instantly (no transition)
+  cardEl.style.transition = 'none';
+  cardEl.style.left   = fromRect.left   + 'px';
+  cardEl.style.top    = fromRect.top    + 'px';
+  cardEl.style.width  = fromRect.width  + 'px';
+  cardEl.style.height = fromRect.height + 'px';
+  cardEl.style.borderRadius = fromRect.borderRadius + 'px';
+  cardEl.style.opacity = fromRect.opacity;
+
+  // force reflow so browser registers the starting state
+  cardEl.getBoundingClientRect();
+
+  // now apply target with transition — iOS spring cubic-bezier
+  const ease = 'cubic-bezier(0.32, 0.72, 0, 1)'; // iOS spring feel
+  cardEl.style.transition = `left ${duration}ms ${ease}, top ${duration}ms ${ease}, width ${duration}ms ${ease}, height ${duration}ms ${ease}, border-radius ${duration}ms ${ease}, opacity ${Math.round(duration*0.6)}ms ease`;
+
+  cardEl.style.left   = toRect.left   + 'px';
+  cardEl.style.top    = toRect.top    + 'px';
+  cardEl.style.width  = toRect.width  + 'px';
+  cardEl.style.height = toRect.height + 'px';
+  cardEl.style.borderRadius = toRect.borderRadius + 'px';
+  cardEl.style.opacity = toRect.opacity;
+
+  setTimeout(()=>{
+    cardEl.style.transition = 'none';
+    if(onDone) onDone();
+  }, duration + 20);
+}
+
+function getNodeScreenRect(node){
+  // convert node SVG coords to screen coords using current zoom/pan
+  const cx = node.x * zoom + pan.x;
+  const cy = node.y * zoom + pan.y;
+  const r  = (node.size || 28) * zoom;
+  return { left: cx-r, top: cy-r, width: r*2, height: r*2, borderRadius: r, opacity: 0.85 };
+}
+
+function getFullscreenRect(){
+  const margin = 36;
+  const maxW = Math.min(700, window.innerWidth - margin*2);
+  const maxH = Math.min(window.innerHeight*0.88, window.innerHeight - margin*2);
+  return {
+    left:   (window.innerWidth  - maxW) / 2,
+    top:    (window.innerHeight - maxH) / 2,
+    width:  maxW,
+    height: maxH,
+    borderRadius: 18,
+    opacity: 1,
+  };
+}
+
+function populateCard(node){
+  const c = TYPE_COLORS[node.type];
+  const connNodes = getConnected(node.id).filter(n=>visibleIds().has(n.id));
+
+  cardEl.style.background = c.bgSolid || '#0f0d0b';
+  cardEl.style.borderTop  = `2px solid ${c.border}`;
+  cardDivider.style.background = c.border;
+  cardTitle.style.color = c.text;
+  cardType.style.color  = c.border;
+  document.getElementById("card-close").style.color = c.text;
+
+  cardTitle.textContent = node.label;
+  cardType.textContent  = TYPE_LABELS[node.type];
+  cardDesc.textContent  = node.description;
+
+  // ── Edit mode: make title/description directly editable ──
+  cardTitle.contentEditable = editMode ? "true" : "false";
+  cardDesc.contentEditable  = editMode ? "true" : "false";
+  cardTitle.spellcheck = editMode;
+  cardDesc.spellcheck  = editMode;
+
+  const commitTitle = ()=>{
+    const val = cardTitle.textContent.trim();
+    if(val && val !== node.label){
+      node.label = val;
+      hasUnsavedEdits = true;
+      flashSaved(cardTitle);
+    } else {
+      cardTitle.textContent = node.label; // revert if emptied
+    }
+  };
+  const commitDesc = ()=>{
+    const val = cardDesc.textContent.trim();
+    if(val && val !== node.description){
+      node.description = val;
+      if(NODE_DATA[node.id]) NODE_DATA[node.id].description = val;
+      hasUnsavedEdits = true;
+      flashSaved(cardDesc);
+    } else {
+      cardDesc.textContent = node.description; // revert if emptied
+    }
+  };
+
+  cardTitle.onblur = commitTitle;
+  cardDesc.onblur  = commitDesc;
+  cardTitle.onkeydown = (e)=>{ if(e.key==='Enter'){ e.preventDefault(); cardTitle.blur(); } };
+
+  cardTags.innerHTML = node.tags.map(t=>
+    `<span class="card-tag" style="background:${c.border}18;color:${c.text};border:1px solid ${c.border}30">${t}</span>`
+  ).join('');
+
+  if(connNodes.length > 0){
+    cardConnSec.style.display = 'block';
+    cardConnTitle.textContent = `Connected (${connNodes.length})`;
+    cardConnList.innerHTML = connNodes.map(n=>
+      `<div class="card-conn-item" data-id="${n.id}" style="border-color:${TYPE_COLORS[n.type].border}25">
+        <div class="card-conn-dot" style="background:${TYPE_COLORS[n.type].dot}"></div>
+        <div>
+          <div class="card-conn-name" style="color:${TYPE_COLORS[n.type].text}">${n.label}</div>
+          <div class="card-conn-type">${TYPE_LABELS[n.type]}</div>
+        </div>
+      </div>`
+    ).join('');
+    cardConnList.querySelectorAll('.card-conn-item').forEach(item=>{
+      item.addEventListener('click',()=>{
+        const n=NODES.find(nd=>nd.id===item.dataset.id);
+        if(n){ closeCard(()=>openCard(n)); }
+      });
+    });
+  } else {
+    cardConnSec.style.display = 'none';
+  }
+}
+
+function openCard(node){
+  if(cardAnimating) return;
+  cardAnimating = true;
+  selected = node;
+
+  populateCard(node);
+  pulseNode(node.id);
+
+  const fromRect = getNodeScreenRect(node);
+  const toRect   = getFullscreenRect();
+  _cardOrigin    = fromRect;
+
+  // hide content until card is mostly open
+  const inner = document.getElementById('node-card-inner');
+  inner.style.opacity = '0';
+  inner.style.transition = 'opacity 0.22s ease';
+
+  // position card at node origin instantly
+  cardEl.style.transition = 'none';
+  cardEl.style.left         = fromRect.left + 'px';
+  cardEl.style.top          = fromRect.top  + 'px';
+  cardEl.style.width        = fromRect.width + 'px';
+  cardEl.style.height       = fromRect.height + 'px';
+  cardEl.style.borderRadius = fromRect.borderRadius + 'px';
+  cardEl.style.opacity      = fromRect.opacity;
+
+  cardOverlay.classList.add('active');
+  cardEl.classList.add('is-open');
+
+  animateCard(fromRect, toRect, 600, ()=>{
+    inner.style.opacity = '1';
+    cardAnimating = false;
+  });
+  cardOpen = true;
+}
+
+function closeCard(onDone){
+  if(!cardOpen || cardAnimating) return;
+  cardAnimating = true;
+
+  const inner = document.getElementById('node-card-inner');
+  inner.style.opacity = '0';
+
+  cardOverlay.classList.remove('active');
+  cardEl.classList.remove('is-open');
+
+  const fromRect = getFullscreenRect();
+  const toRect   = _cardOrigin || {
+    left: window.innerWidth/2-20, top: window.innerHeight/2-20,
+    width:40, height:40, borderRadius:20, opacity:0
+  };
+  toRect.opacity = 0;
+
+  setTimeout(()=>{
+    animateCard(fromRect, toRect, 600, ()=>{
+      cardOpen = false;
+      cardAnimating = false;
+      selected = null;
+      inner.style.opacity = '';
+      cardEl.style.opacity = '0';
+      if(onDone) onDone();
+    });
+  }, 80);
+}
+
+document.getElementById("card-close").addEventListener('click', ()=>closeCard());
+document.addEventListener('keydown',(e)=>{ if(e.key==='Escape'&&cardOpen) closeCard(); });
+
+// node pulse effect
+const nodePulseMap = {};
+function pulseNode(id){ nodePulseMap[id] = {t:0, active:true}; }
+
+function renderPanel(){
+  // legacy — AI panel still uses old system
+  const panel=document.getElementById("panel");
+    panel.classList.add("hidden");
+}
+
+// ── Controls ──
+svg.addEventListener("mousedown",(e)=>{
+  if(!mapReady)return;
+  if(e.target.closest("g")&&e.target.closest("#node-layer"))return;
+  isPanning=true;panStart={x:e.clientX,y:e.clientY};panOrigin={...pan};svg.classList.add("panning");
+});
+window.addEventListener("mousemove",(e)=>{if(!isPanning)return;pan={x:panOrigin.x+(e.clientX-panStart.x),y:panOrigin.y+(e.clientY-panStart.y)};});
+window.addEventListener("mouseup",()=>{isPanning=false;svg.classList.remove("panning");});
+// reliable hover: track at SVG level since node g-elements are recreated every frame
+svg.addEventListener("mouseleave",()=>{ hovered=null; hoveredId=null; });
+svg.addEventListener("mousemove",(e)=>{
+  if(isPanning){ hovered=null; hoveredId=null; return; }
+  const rect = svg.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const vn=visibleNodes();
+  let found=null;
+  for(const node of vn){
+    const pos=toScreen(node.x,node.y);
+    const r=getBaseR(node)*zoom+6;
+    const dx=mx-pos.x, dy=my-pos.y;
+    if(dx*dx+dy*dy<=r*r){ found=node; break; }
+  }
+  hovered=found; hoveredId=found?found.id:null;
+});
+
+let tpStart=null,tpOrigin=null;
+svg.addEventListener("touchstart",(e)=>{if(!mapReady)return;if(e.target.closest("g")&&e.target.closest("#node-layer"))return;if(e.touches.length===1){tpStart={x:e.touches[0].clientX,y:e.touches[0].clientY};tpOrigin={...pan};}},{passive:true});
+svg.addEventListener("touchmove",(e)=>{if(!tpStart||e.touches.length!==1)return;pan={x:tpOrigin.x+(e.touches[0].clientX-tpStart.x),y:tpOrigin.y+(e.touches[0].clientY-tpStart.y)};},{passive:true});
+svg.addEventListener("touchend",()=>{tpStart=null;},{passive:true});
+svg.addEventListener("wheel",(e)=>{
+  if(!mapReady) return;
+  e.preventDefault();
+  const rect   = svg.getBoundingClientRect();
+  const mx     = e.clientX - rect.left;
+  const my     = e.clientY - rect.top;
+  // world point under cursor before zoom
+  const wx = (mx - pan.x) / zoom;
+  const wy = (my - pan.y) / zoom;
+  const factor = e.deltaY > 0 ? 0.92 : 1.08;
+  zoom = Math.min(2.5, Math.max(0.25, zoom * factor));
+  // adjust pan so the same world point stays under cursor
+  pan.x = mx - wx * zoom;
+  pan.y = my - wy * zoom;
+},{passive:false});
+
+document.querySelectorAll(".filter-btn").forEach(btn=>{
+  btn.addEventListener("click",()=>{
+    filter=btn.dataset.filter;
+    document.querySelectorAll(".filter-btn").forEach(b=>b.classList.remove("active"));
+    btn.classList.add("active"); if(cardOpen) closeCard(); selected=null;
+  });
+});
+
+
+
+// ── Burst Particles ──
+
+
+
+function toggleLegend(){
+  const body = document.getElementById('legend-body');
+  const btn = document.getElementById('legend-toggle');
+  const visible = body.style.display !== 'none';
+  body.style.display = visible ? 'none' : 'flex';
+  btn.textContent = visible ? 'Legend ▾' : 'Legend ▴';
+}
+
+renderPanel();
+
+
+// ── Force-directed nudge ──
+// Runs for ~80 iterations after entrance to push overlapping nodes apart.
+// Does NOT run continuously, just a brief settling pass.
+let forceIter = 0;
+const FORCE_ITERS = 80;
+const IDEAL_DIST = 220; // world-space min distance between node centers
+
+function applyForceNudge(){
+  if(forceIter >= FORCE_ITERS) return;
+  forceIter++;
+  const strength = 0.012 * (1 - forceIter/FORCE_ITERS); // weakens over time
+  for(let i=0;i<NODES.length;i++){
+    for(let j=i+1;j<NODES.length;j++){
+      const a=NODES[i], b=NODES[j];
+      const dx=b.x-a.x, dy=b.y-a.y;
+      const dist=Math.sqrt(dx*dx+dy*dy)||0.1;
+      if(dist < IDEAL_DIST){
+        const force = (IDEAL_DIST - dist) * strength;
+        const nx=dx/dist, ny=dy/dist;
+        // core node barely moves, it anchors the layout
+        if(a.type!=='core'){ a.x -= nx*force; a.y -= ny*force; }
+        if(b.type!=='core'){ b.x += nx*force; b.y += ny*force; }
+      }
+    }
+  }
+}
+
+// pulse layer for node click ripple
+let pulseLayerEl=null;
+function getPulseLayer(){
+  if(!pulseLayerEl){ pulseLayerEl=document.createElementNS(NS,'g'); pulseLayerEl.id='pulse-layer'; svg.appendChild(pulseLayerEl); }
+  return pulseLayerEl;
+}
+
+function drawPulseRings(){
+  const pl=getPulseLayer();
+  pl.innerHTML='';
+  for(const id of Object.keys(nodePulseMap)){
+    const p=nodePulseMap[id];
+    if(!p||!p.active) continue;
+    const nd=NODES.find(n=>n.id===id);
+    if(!nd){ delete nodePulseMap[id]; continue; }
+    p.t=Math.min(1,p.t+0.030);
+    const nr=nd.size||28;
+    const pr=nr+p.t*nr*2.6;
+    const pa=Math.max(0,(1-p.t)*0.80);
+    const c2=TYPE_COLORS[nd.type];
+    const circ=document.createElementNS(NS,'circle');
+    circ.setAttribute('cx',nd.x); circ.setAttribute('cy',nd.y);
+    circ.setAttribute('r',pr.toFixed(1));
+    circ.setAttribute('fill','none');
+    circ.setAttribute('stroke',c2.border||'#C9A84C');
+    circ.setAttribute('stroke-width',(3.5*(1-p.t)).toFixed(2));
+    circ.setAttribute('opacity',pa.toFixed(2));
+    pl.appendChild(circ);
+    if(p.t>=1){ p.active=false; delete nodePulseMap[id]; }
+  }
+}
+
+// Patch loop to include burst animation
+function loop(){
+  pulseT++; shimmerT++;
+  tickPanAnim();
+  applyForceNudge();
+  animateParticles();
+  tickNeuronPulses();
+  if(!entranceDone&&performance.now()-entranceStart>ENTRANCE_DUR+800) entranceDone=true;
+  drawParticles();
+  drawGrid(); drawEdges(); drawNeuronPulses(); drawCoreIris(); drawNodes(); drawNodeAnimations();
+  drawPulseRings();
+  requestAnimationFrame(loop);
+}
+
+loop();
+
+// ── Edit Mode: toggle, live edits, export ──
+let editMode = false;
+let hasUnsavedEdits = false;
+const editToggleBtn = document.getElementById("edit-mode-toggle");
+const editSaveBtn   = document.getElementById("edit-save-btn");
+
+function flashSaved(el){
+  el.classList.remove('edit-saved-flash');
+  void el.offsetWidth; // restart animation
+  el.classList.add('edit-saved-flash');
+}
+
+editToggleBtn.addEventListener('click', ()=>{
+  editMode = !editMode;
+  editToggleBtn.textContent = editMode ? "Edit: On" : "Edit: Off";
+  editToggleBtn.classList.toggle('on', editMode);
+  editSaveBtn.style.display = editMode ? "inline-block" : "none";
+  // If a card is currently open, refresh it so contenteditable applies immediately
+  if(cardOpen && selected){ populateCard(selected); }
+});
+
+function escapeJsString(str){
+  return String(str)
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\n/g, '\\n');
+}
+
+function buildUpdatedNodesBlock(){
+  const lines = NODES.map(n=>{
+    const idPart    = `id:"${n.id}"`;
+    const labelPart = `label:"${escapeJsString(n.label)}"`;
+    const typePart  = `type:"${n.type}"`;
+    const xPart     = `x:${n.x}`;
+    const yPart     = `y:${n.y}`;
+    return `  { ${idPart}, ${labelPart}, ${typePart}, ${xPart}, ${yPart} },`;
+  });
+  return `const NODES = [\n${lines.join('\n')}\n];`;
+}
+
+function buildUpdatedNodeDataBlock(){
+  const lines = NODES.map(n=>{
+    const key = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(n.id) ? n.id : `"${n.id}"`;
+    const tags = (NODE_DATA[n.id] && NODE_DATA[n.id].tags) ? NODE_DATA[n.id].tags : [];
+    const tagsStr = tags.map(t=>`"${escapeJsString(t)}"`).join(',');
+    return `  ${key}: { description:"${escapeJsString(n.description)}", tags:[${tagsStr}] },`;
+  });
+  return `const NODE_DATA = {\n${lines.join('\n')}\n};`;
+}
+
+function downloadEditedMap(){
+  let html = ORIGINAL_HTML;
+
+  const nodesRe    = /const NODES = \[[\s\S]*?\n\];/;
+  const nodeDataRe = /const NODE_DATA = \{[\s\S]*?\n\};/;
+
+  if(nodesRe.test(html)){
+    html = html.replace(nodesRe, buildUpdatedNodesBlock());
+  }
+  if(nodeDataRe.test(html)){
+    html = html.replace(nodeDataRe, buildUpdatedNodeDataBlock());
+  }
+
+  const blob = new Blob([html], { type: "text/html" });
+  const url  = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = "zenlux-mindmap-edited.html";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  hasUnsavedEdits = false;
+  flashSaved(editSaveBtn);
+}
+
+editSaveBtn.addEventListener('click', downloadEditedMap);
+
+window.addEventListener('beforeunload', (e)=>{
+  if(hasUnsavedEdits){
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
+</script>
+<script data-goatcounter="https://zenlux.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
